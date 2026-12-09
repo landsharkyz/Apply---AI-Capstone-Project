@@ -1,0 +1,10 @@
+Build 1.10.1 Wider search check, frozen December 1, 2026 (published as artifact version 1796187970-a1f5).
+
+Tests screen only: a new "Wider search check" page, so checks E and F on evidence/10's test card can run.
+- Uses the Experiment 3 questions already locked in my account (6 made up, plus my sealed ones), the same documents, the same counting (found if at least 2 of 3 runs find the passage), and Experiment 3's rule. Nothing new is entered.
+- Each question: 3 runs of wider search (C.widePassages). Then tests 5, 6, 8, 9 once and test 13 three times, with version "wide".
+- Saved separately (item "wide"; runs marked wide), so Experiment 3's runs, the repeats list, and the Baseline are untouched.
+- Unlike Experiment 3, Claude sees each question together with my passages (as in everyday Interview). The counts file leaves out questions, sentences, and document names.
+
+Unchanged: core.js is identical to 1.10. 72/72 original checks, 14/14 added checks, all 48 logged runs replay identically, fingerprints match, PRINT line identical.
+Rehearsed with fake answers only (one made-up sealed question): runs, judging, results, rule, and counts file all worked; no console errors.

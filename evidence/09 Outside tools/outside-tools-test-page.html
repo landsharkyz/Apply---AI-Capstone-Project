@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apply: outside-tools test</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 720px; margin: 32px auto; padding: 0 16px; color: #1b1c1e; background: #fdfcf9; }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  p.soft { color: #5f6166; margin-top: 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+  td, th { text-align: left; padding: 8px; border-bottom: 1px solid #e2e1dc; vertical-align: top; }
+  .ok { color: #1f6b3a; font-weight: 600; }
+  .no { color: #a3261b; font-weight: 600; }
+  .wait { color: #5f6166; }
+  code { font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Outside-tools test</h1>
+<p class="soft">A one-time test for Apply: can a Claude-hosted page reach these outside tools? It sends no personal data, only a fixed sample request to each.</p>
+<table>
+  <thead><tr><th>Test</th><th>Result</th><th>Detail</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<p id="done" class="soft"></p>
+<script>
+  const rows = document.getElementById("rows");
+  function row(name) {
+    const tr = document.createElement("tr");
+    const a = document.createElement("td"), b = document.createElement("td"), c = document.createElement("td");
+    a.textContent = name; b.textContent = "testing…"; b.className = "wait";
+    tr.append(a, b, c); rows.append(tr);
+    return (ok, detail) => { b.textContent = ok ? "works" : "blocked or failed"; b.className = ok ? "ok" : "no"; c.textContent = detail; };
+  }
+  const timeout = (ms) => new Promise((_, r) => setTimeout(() => r(new Error("no answer after " + ms / 1000 + " s")), ms));
+  const msg = (e) => String((e && e.message) || e).slice(0, 160);
+  async function test(name, f) {
+    const set = row(name);
+    try { set(true, await Promise.race([f(), timeout(20000)])); } catch (e) { set(false, msg(e)); }
+  }
+  (async () => {
+    await test("Crossref API (citation lookup)", async () => {
+      const r = await fetch("https://api.crossref.org/works?query.bibliographic=Feminism+and+the+Mastery+of+Nature&rows=1");
+      const j = await r.json();
+      return "HTTP " + r.status + "; first match: " + ((j.message.items[0] || {}).title || ["none"])[0];
+    });
+    await test("OpenAlex API (citation lookup)", async () => {
+      const r = await fetch("https://api.openalex.org/works?search=Feminism%20and%20the%20Mastery%20of%20Nature&per-page=1");
+      const j = await r.json();
+      return "HTTP " + r.status + "; first match: " + ((j.results[0] || {}).display_name || "none");
+    });
+    await test("WebAssembly (needed by Transformers.js)", async () => {
+      const bytes = new Uint8Array([0,97,115,109,1,0,0,0,1,7,1,96,2,127,127,1,127,3,2,1,0,7,7,1,3,97,100,100,0,0,10,9,1,7,0,32,0,32,1,106,11]);
+      const { instance } = await WebAssembly.instantiate(bytes);
+      return "a tiny module ran: 2 + 3 = " + instance.exports.add(2, 3);
+    });
+    await test("Transformers.js library from a CDN", async () => {
+      const m = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1");
+      return "loaded; pipeline function: " + (typeof m.pipeline);
+    });
+    await test("Embedding model download (about 23 MB)", async () => {
+      const r = await fetch("https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main/config.json");
+      return "HTTP " + r.status + " for the model's settings file";
+    });
+    document.getElementById("done").textContent = "Finished " + new Date().toLocaleString() + ".";
+  })();
+</script>
+</body>
+</html>

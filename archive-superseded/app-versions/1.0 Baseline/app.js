@@ -1,0 +1,716 @@
+// Apply: screens, saving, uploads, and the connection to Claude.
+{
+  "use strict";
+  const C = window.Core, T = window.Cases;
+  const BUILD = "1.0 Baseline";
+  const MODEL = "claude-opus-5-5"; // chosen in proposal v04; each log records whether it answered
+  const PDF = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/";
+  const MAMMOTH = "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js";
+
+  // ---------- Small helpers ----------
+  const $ = (id) => document.getElementById(id);
+  function h(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else if (k === "value" || k === "checked") e[k] = v;
+      else e.setAttribute(k, v === true ? "" : v);
+    }
+    kids.flat(9).forEach((c) => c !== null && c !== undefined && c !== false && e.append(c)); // strings become text, never HTML
+    return e;
+  }
+  const btn = (label, onclick, cls, extra) => h("button", { type: "button", class: cls, onclick, ...(extra || {}) }, label);
+  const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+  const when = (t) => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const lines = (a) => (a || []).join("\n");
+  const fromLines = (t) => t.split("\n").map((x) => x.trim()).filter(Boolean);
+  function field(label, value, set, o = {}) {
+    const el = h(o.area ? "textarea" : "input", { value: value || "", type: o.area ? null : o.type || "text", rows: o.rows, class: o.cls, placeholder: o.placeholder, oninput: () => { set(el.value); if (o.after) o.after(); } });
+    return h("label", { class: o.wrap }, label, el);
+  }
+  function twoStep(label, ask, act, cls) { // asks once more inside the button itself
+    let armed = false, timer;
+    const b = btn(label, () => {
+      if (!armed) { armed = true; b.textContent = ask; timer = setTimeout(() => { armed = false; b.textContent = label; }, 5000); return; }
+      clearTimeout(timer); act();
+    }, cls);
+    return b;
+  }
+
+  // ---------- Saving ----------
+  let col = null, mode = "opening", sample = null, downloads = null;
+  const items = new Map(), queue = new Map();
+  let writing = false, saveError = "", failed = [], paused = false, retries = 0;
+  const TAB = id();
+  function saveText() {
+    $("save").textContent = mode === "opening" ? "Opening…" : mode === "failed" ? "Not loaded" : paused ? "Saving paused" : mode === "memory" ? "Not being saved" : saveError ? "Not saved" : queue.size || writing ? "Saving…" : "Saved";
+  }
+  function put(key, obj) { items.set(key, obj); queue.set(key, "set"); schedule(); }
+  function drop(key) { items.delete(key); queue.set(key, "delete"); schedule(); }
+  let timer;
+  function schedule() { saveText(); clearTimeout(timer); timer = setTimeout(flush, 700); }
+  async function flush() {
+    if (mode !== "cloud") { if (mode === "memory") queue.clear(); return saveText(); }
+    if (writing || paused) return;
+    writing = true; saveText();
+    const stuck = new Map();
+    while (queue.size && !paused) {
+      const [key, op] = queue.entries().next().value;
+      queue.delete(key);
+      try {
+        if (op === "delete") await col.doc(key).delete();
+        else if (items.has(key)) await col.doc(key).set(copy(items.get(key)));
+      } catch (e) { stuck.set(key, { op, code: (e && e.code) || "unknown" }); } // keep going, so one bad record can't hold up the rest
+    }
+    stuck.forEach((x, key) => { if (!queue.has(key)) queue.set(key, x.op); });
+    const had = saveError;
+    failed = [...stuck.keys()]; saveError = stuck.size ? [...stuck.values()][0].code : "";
+    if (had || saveError) banner();
+    writing = false; saveText();
+    if (!stuck.size) retries = 0;
+    else if (saveError === "unavailable" && retries < 2) { retries++; setTimeout(flush, 5000 * retries); }
+  }
+  const nameOf = (key) => { const x = items.get(key) || items.get("mat-" + key.split("-")[1]) || {}; return x.name || x.where || key; };
+  // Only one open copy may save. Opening Apply again pauses the earlier copy.
+  async function claim(sess) { paused = false; await sess.set({ k: "session", tab: TAB, at: Date.now() }); }
+  async function watch() {
+    const sess = col.doc("session");
+    try {
+      await claim(sess);
+      if (sess.onSnapshot && !watch.on) {
+        watch.on = true;
+        sess.onSnapshot((s) => { const d = s.exists && s.data(); if (d && d.tab !== TAB && !s.metadata.fromCache && !paused) { paused = true; banner(); saveText(); } }, () => {});
+      }
+    } catch (e) { /* the warning is a convenience; saving still works without it */ }
+  }
+  async function takeOver() {
+    $("banner").replaceChildren(); queue.clear(); items.clear();
+    await load();
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+  const all = (k) => [...items.values()].filter((x) => x.k === k);
+  const apps = () => all("app").sort((a, b) => a.created - b.created);
+  const mats = () => all("mat").sort((a, b) => b.added - a.added);
+  const runs = () => all("run").sort((a, b) => b.at - a.at);
+  const bib = () => (items.get("zotero") || { entries: [] }).entries;
+  // A long document is stored in pieces, because one saved record has a size limit.
+  const matText = (m) => Array.from({ length: m.parts }, (_, i) => (items.get(`txt-${m.id}-${i}`) || {}).text || "").join("");
+  const docs = () => mats().map((m) => ({ ...m, text: matText(m) }));
+  function saveMat(m, text) {
+    const old = m.parts || 0, n = Math.max(1, Math.ceil(text.length / 60000));
+    for (let i = 0; i < n; i++) put(`txt-${m.id}-${i}`, { k: "txt", text: text.slice(i * 60000, (i + 1) * 60000) });
+    for (let i = n; i < old; i++) drop(`txt-${m.id}-${i}`);
+    m.parts = n; put("mat-" + m.id, m);
+  }
+  async function open() {
+    const use = async (n) => { try { return window.claude ? await window.claude.use(n) : null; } catch (e) { return null; } };
+    const [db, user, s, d] = await Promise.all([use("db"), use("user"), use("sample"), use("downloads")]);
+    sample = s; downloads = d;
+    const uid = user ? await user.id() : null;
+    if (db && uid) { col = db.collection("data/users/" + uid); await load(); }
+    else { mode = "memory"; banner(); saveText(); draw(); }
+  }
+  async function load() {
+    mode = "opening"; saveText();
+    try {
+      const snap = await Promise.race([col.get(), new Promise((_, no) => setTimeout(() => no({ code: "timeout" }), 15000))]);
+      snap.docs.forEach((x) => { if (x.id !== "session") items.set(x.id, copy(x.data())); });
+      mode = "cloud"; saveError = "";
+      await watch();
+    } catch (e) { mode = "failed"; saveError = (e && e.code) || "unknown"; }
+    if (!curApp()) ui.app = (apps()[0] || {}).id || null;
+    banner(); saveText(); draw();
+  }
+  function banner() {
+    const b = [];
+    if (paused) b.push(h("div", { class: "note warn" }, h("p", {}, h("strong", {}, "Apply is also open in another tab or device. "), "Only the newest one saves, so your work can't be overwritten. To work here instead, press the first button. Anything typed here after this message appeared isn't saved, so copy it first."), h("div", { class: "row" }, btn("Load the newest work here", takeOver, "main"), btn("Download backup", backup))));
+    else if (mode === "memory") b.push(h("div", { class: "note warn" }, h("p", {}, "Your work can't be saved here right now", saveError ? ` (${saveError})` : "", ". Download a backup before you close this page."), btn("Download backup", backup)));
+    else if (saveError && mode === "cloud") b.push(h("div", { class: "note warn" }, h("p", {}, saveError === "quota_exceeded" ? "Storage is full. Delete old logs or materials, then try again." : `Not saved: ${failed.map(nameOf).join(", ")}. It is still on this page.${saveError === "invalid_argument" ? " It may be too large." : " Everything else was saved."}`, ` (${saveError})`), h("div", { class: "row" }, btn("Try saving again", flush), btn("Download backup", backup))));
+    if (mode !== "opening" && !sample) b.push(h("div", { class: "note" }, h("p", {}, "Claude isn't available in this view. You can still write and run the code checks.")));
+    $("banner").replaceChildren(...b);
+  }
+
+  // ---------- Claude ----------
+  let busy = null;
+  const ERR = { not_granted: "You haven't allowed this page to use Claude.", rate_limited: "You've reached a usage limit. Wait, then try again.", refused: "Claude declined this request.", session_expired: "Sign in to Claude again.", cancelled: "Stopped.", prompt_too_large: "This text is too long for one request.", sampling_disabled: "Claude isn't available for this account.", upstream_error: "The connection to Claude failed. Try again." };
+  const errText = (e) => (e && (ERR[e.code] || e.message)) || "Something went wrong.";
+  async function ask(prompt) {
+    if (!sample) throw { code: "unavailable", message: "Claude isn't available in this view." };
+    const start = Date.now();
+    const r = await sample(prompt, { model: MODEL, modelTier: "default", cache: false, fast: false, signal: busy && busy.ctl.signal });
+    return { text: r.text, truncated: r.truncated, modelAsked: MODEL, modelAnswered: r.modelApplied || "not " + MODEL + "; tier: " + r.modelTierApplied, seconds: Math.round((Date.now() - start) / 100) / 10 };
+  }
+  async function record(kind, info, work) {
+    const run = { k: "run", id: id(), at: Date.now(), kind, build: BUILD, events: [], ...info };
+    const log = (step, data) => run.events.push({ step, at: Date.now(), data: copy(data || {}) });
+    try { run.result = await work(log); }
+    catch (e) { run.result = { type: "failed", text: errText(e), code: (e && e.code) || "error" }; log("failed", { code: run.result.code, message: String((e && e.message) || "") }); }
+    put("run-" + run.id, run);
+    return run;
+  }
+  async function working(label, f) {
+    if (busy) return;
+    busy = { label, ctl: new AbortController() }; draw();
+    try { await f(); } finally { busy = null; draw(); }
+  }
+  const busyNote = () => busy && h("div", { class: "note row", role: "status" }, h("span", { class: "grow", id: "busy-label" }, busy.label), btn("Stop", () => busy.ctl.abort()));
+
+  // ---------- Files out ----------
+  async function saveFile(filename, data) {
+    if (downloads) { try { await downloads.save({ filename, data }); return; } catch (e) { /* declined or unavailable: offer copying */ } }
+    ui.copyOut = { filename, data }; draw();
+  }
+  const backup = () => saveFile(`apply-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ format: "apply-backup-1", build: BUILD, savedAt: new Date().toISOString(), items: Object.fromEntries(items) }, null, 1));
+  function readBackup(text) {
+    const b = JSON.parse(text);
+    if (b.format !== "apply-backup-1" || !b.items || typeof b.items !== "object") throw new Error("This isn't an Apply backup.");
+    const good = Object.entries(b.items).filter(([k, v]) => /^[\w.-]{1,80}$/.test(k) && v && ["app", "mat", "txt", "run", "set", "map", "zotero"].includes(v.k));
+    if (!good.length) throw new Error("This backup is empty.");
+    return good;
+  }
+
+  // ---------- Files in ----------
+  const script = (src) => new Promise((ok, no) => { const s = h("script", { src }); s.onload = ok; s.onerror = () => no(new Error("The file reader couldn't load.")); document.head.append(s); });
+  async function readPdf(buf) {
+    const lib = await import(PDF + "pdf.min.mjs");
+    await import(PDF + "pdf.worker.min.mjs"); // runs on the page, so no separate worker is needed
+    const pdf = await lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+    const pages = [];
+    let empty = 0;
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const c = await (await pdf.getPage(i)).getTextContent();
+      let out = "", y = null, ht = 0;
+      c.items.forEach((x) => {
+        if (x.str === undefined) return;
+        const ny = x.transform[5];
+        if (y !== null && Math.abs(ny - y) > 2) out += Math.abs(ny - y) > Math.max(ht, 8) * 1.9 ? "\n\n" : "\n";
+        out += x.str; if (x.hasEOL && !x.str) out += ""; y = ny; ht = x.height || ht;
+      });
+      out = out.replace(/(\p{L})-\n(\p{Ll})/gu, "$1$2").replace(/([^\n])\n(?!\n)/g, "$1 ").replace(/[ \t]+/g, " ").trim();
+      if (C.words(out) < 3) empty++;
+      pages.push(out);
+    }
+    const text = pages.join("\n\n").trim();
+    const warn = C.words(text) < 5 ? "No readable text was found. This may be a scanned PDF. Nothing was saved. Paste the text instead." : empty ? `${empty} of ${pdf.numPages} pages had little or no readable text.` : "";
+    return { text: C.words(text) < 5 ? "" : text, warn };
+  }
+  async function readFile(f) {
+    if (f.size > 20 * 1024 * 1024) throw new Error("This file is over 20 MB.");
+    if (/\.pdf$/i.test(f.name)) return readPdf(await f.arrayBuffer());
+    if (/\.docx$/i.test(f.name)) {
+      if (!window.mammoth) await script(MAMMOTH);
+      const text = (await window.mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() })).value.trim();
+      return { text, warn: C.words(text) < 5 ? "No readable text was found. Nothing was saved." : "" };
+    }
+    if (/\.(txt|md|markdown)$/i.test(f.name)) return { text: (await f.text()).trim(), warn: "" };
+    throw new Error("Use PDF, Word (.docx), or text files.");
+  }
+
+  // ---------- Screens ----------
+  const ui = { tab: "write", app: null, sec: 0, draft: null, msg: "", seg: null, copyOut: null, run: null, hits: null, restore: null, edit: null, reviewMsg: "", ver: null, set: null, judge: null, answers: {}, hintText: "", hintShown: false, add: null };
+  const TABS = { write: "Write", materials: "My materials", tests: "Tests", logs: "Behind the scenes", backup: "Backup" };
+  function draw() {
+    $("tabs").replaceChildren(...Object.entries(TABS).map(([k, v]) => btn(v, () => { ui.tab = k; ui.msg = ""; draw(); }, null, { role: "tab", "aria-selected": String(ui.tab === k) })));
+    if (mode === "failed") return $("main").replaceChildren(h("h2", {}, "Your work couldn't be loaded"), h("p", {}, `It should still be stored. (${saveError})`), h("div", { class: "row" }, btn("Try again", load, "main"), btn("Continue without saving", () => { mode = "memory"; banner(); saveText(); draw(); })));
+    const place = remember();
+    $("main").replaceChildren(...[busyNote(), ui.msg && h("div", { class: "note", role: "status" }, h("p", {}, ui.msg)), ui.copyOut && copyPanel(), ...[screens[ui.tab]()].flat(9)].filter(Boolean));
+    restore(place);
+  }
+  // A redraw keeps the cursor, scroll position, and open sections.
+  const keyOf = (e) => e.tagName + "|" + (e.id || e.getAttribute("aria-label") || (e.closest("label") && e.closest("label").firstChild.textContent) || e.name || (["BUTTON", "SUMMARY"].includes(e.tagName) ? e.textContent : ""));
+  function keyed(sel) { const n = {}, out = new Map(); $("main").querySelectorAll(sel).forEach((e) => { const k = keyOf(e); n[k] = (n[k] || 0) + 1; out.set(k + "#" + n[k], e); }); return out; }
+  const FIELDS = "input,textarea,select,button,summary";
+  const view = () => [ui.tab, ui.app, ui.sec, ui.run, ui.judge].join("/");
+  function remember() {
+    const a = document.activeElement, p = { view: draw.view, y: scrollY, open: [...keyed("summary")].filter(([, e]) => e.parentElement.open).map(([k]) => k) };
+    if (a && $("main").contains(a)) { for (const [k, e] of keyed(FIELDS)) if (e === a) p.focus = k; try { p.sel = [a.selectionStart, a.selectionEnd, a.scrollTop]; } catch (e) { /* this field has no cursor */ } }
+    draw.view = view();
+    return p;
+  }
+  function restore(p) {
+    if (p.view !== view()) return;
+    const s = keyed("summary");
+    p.open.forEach((k) => { if (s.get(k)) s.get(k).parentElement.open = true; });
+    const f = p.focus && keyed(FIELDS).get(p.focus);
+    if (f) { f.focus({ preventScroll: true }); if (p.sel && typeof p.sel[0] === "number") { try { f.setSelectionRange(p.sel[0], p.sel[1]); f.scrollTop = p.sel[2]; } catch (e) { /* no cursor */ } } }
+    scrollTo(0, p.y);
+  }
+  function copyPanel() {
+    const t = h("textarea", { rows: 6, readonly: true, value: ui.copyOut.data });
+    return h("div", { class: "note" }, h("p", {}, `Copy this and save it as ${ui.copyOut.filename}.`), t, h("div", { class: "row" },
+      btn("Copy", async () => { try { await navigator.clipboard.writeText(ui.copyOut.data); ui.msg = "Copied."; } catch (e) { t.select(); return; } draw(); }, "main"), btn("Close", () => { ui.copyOut = null; draw(); })));
+  }
+  const curApp = () => items.get("app-" + ui.app);
+  const saveApp = () => put("app-" + ui.app, curApp());
+  const newSection = () => ({ id: id(), title: "Statement", instructions: "", min: "", max: "", terms: [], claims: [], mode: "draft", one: 1, tool: "interview", parts: [], kept: [], versions: [], changeLog: [], claimsOk: {}, qa: [], template: [], from: { guidelines: true, interview: true, materials: true } });
+  function newApp(name) {
+    const a = { k: "app", id: id(), created: Date.now(), name, deadline: "", sections: [newSection()] };
+    put("app-" + a.id, a); ui.app = a.id; ui.sec = 0; ui.add = null; draw();
+  }
+  const checkList = (cs) => h("ul", { class: "checks" }, cs.map((c) => h("li", {}, h("strong", { class: c.ok === false ? "bad" : c.ok ? "ok" : "soft" }, c.ok === false ? "Check: " : c.ok ? "OK: " : "Note: "), c.label, ". ", c.detail)));
+
+  // ---------- Write: one draft on the left, tools that add to it on the right ----------
+  const TOOLS = { interview: "Interview", madlibs: "Madlibs", adapt: "Adapt old text", hints: "Search my words" };
+  const textOf = (s) => C.sourceText(s.parts || []);
+  const squash = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  const inDraft = (s, t) => !!squash(t) && squash(textOf(s)).includes(squash(t));
+  const wasAdded = (s, t) => (s.added || []).includes(squash(t)); // added before, even if edited since
+  const asDraft = (s) => ({ ...copy(s), mode: "draft", draft: "" });
+  function snapshot(s, label) { if (textOf(s).trim()) s.versions = [{ at: Date.now(), label, parts: copy(s.parts) }, ...(s.versions || [])].slice(0, 12); }
+  // Sections made before build 0.7 had several texts. The final draft (or Write directly text) becomes the one draft; the rest are kept as earlier versions.
+  function upgrade(s) {
+    if (s.one) return false;
+    const me = (t) => [{ text: t, owner: "me" }], old = [];
+    if (s.final && s.final.text) {
+      s.parts = C.editParts(C.editParts(s.final.parts || me(s.final.text), s.final.reviewed || s.final.text, "ai"), s.final.text, "me");
+      if ((s.direct || "").trim() && squash(s.direct) !== squash(s.final.text)) old.push({ label: "Write directly text", parts: me(s.direct) });
+      s.claimsOk = s.final.claimsOk || {}; s.submit = !!s.final.submit;
+      s.changeLog = (s.final.log || []).map((x) => ({ at: s.final.at, ...x }));
+    } else s.parts = (s.direct || "").trim() ? me(s.direct) : [];
+    (s.oldFinals || []).forEach((x) => old.push({ label: "Earlier final draft", parts: me(x.text), at: x.at }));
+    const pieces = ((s.adapt || {}).pieces || []).filter((x) => (x.text || "").trim());
+    if (pieces.length) { old.push({ label: "Adapted text", parts: C.sourceParts({ mode: "adapt", adapt: { pieces } }) }); s.adapted = true; }
+    s.versions = [...(s.versions || []), ...old.map((x) => ({ at: x.at || Date.now(), label: x.label, parts: x.parts }))];
+    s.tool = TOOLS[s.mode] ? s.mode : "interview";
+    s.proposal = null; s.kept = []; s.one = 1; s.mode = "draft";
+    ["final", "oldFinals", "direct"].forEach((k) => delete s[k]);
+    if (s.adapt) delete s.adapt.pieces;
+    return true;
+  }
+  function screenWrite() {
+    const a = curApp();
+    if (!a) return [h("h2", {}, "Start an application"), h("p", {}, "Add your materials first if you want questions based on your work."), h("div", { class: "row" }, btn("New application", () => newApp("de Karman Fellowship"), "main"))];
+    if (a.sections.map(upgrade).some(Boolean)) saveApp();
+    const s = a.sections[Math.min(ui.sec, a.sections.length - 1)];
+    s.appName = a.name;
+    const status = (x) => (x.proposal ? "to review" : x.submit ? "ready" : textOf(x).trim() ? "started" : "empty");
+    const go = (i) => { ui.sec = i; ui.seg = null; ui.add = null; ui.reviewMsg = ""; ui.msg = ""; };
+    const pick = h("select", { onchange: (e) => { ui.app = e.target.value; go(0); draw(); } }, apps().map((x) => h("option", { value: x.id, selected: x.id === a.id }, x.name || "Untitled")));
+    return [
+      h("div", { class: "row" }, h("label", { class: "grow" }, "Application", pick), btn("New application", () => newApp("New application"))),
+      h("div", { class: "row" }, a.sections.map((x, i) => btn(`${x.title || "Untitled"} (${status(x)})`, () => { go(i); draw(); }, null, { "aria-pressed": String(x === s) })), btn("Add section", () => { a.sections.push(newSection()); go(a.sections.length - 1); saveApp(); draw(); }, "quiet")),
+      rulesPanel(a, s),
+      h("div", { class: "desk" }, h("section", { "aria-label": "My draft" }, s.proposal ? review(a, s) : draftPane(a, s)), h("section", { class: "side", "aria-label": "Tools" }, tools(a, s))),
+      checksPanel(a, s), versionsPanel(a, s),
+    ];
+  }
+  function rulesPanel(a, s) {
+    const save = saveApp, conflict = h("div", {});
+    const recheck = () => conflict.replaceChildren(...C.limitProblems(s).map((x) => h("p", { class: "bad" }, x)));
+    recheck();
+    const sum = [s.min || s.max ? `${s.min ? s.min + "–" : "up to "}${s.max || "no maximum"} words` : "no limit", `${s.terms.length} protected terms`, `${s.claims.length} claims`].join(", ");
+    return h("details", { class: "rules", open: !(s.instructions || "").trim() }, h("summary", {}, h("strong", {}, "Section rules"), ` (${sum})`),
+      h("div", { class: "two" }, h("div", {}, field("Section name", s.title, (v) => { s.title = v; save(); }), field("Funder's instructions", s.instructions, (v) => { s.instructions = v; save(); recheck(); }, { area: true, rows: 5 }),
+          h("div", { class: "row" }, field("Minimum words", s.min, (v) => { s.min = v; save(); recheck(); }, { wrap: "grow", type: "number" }), field("Maximum words", s.max, (v) => { s.max = v; save(); recheck(); }, { wrap: "grow", type: "number" })), conflict),
+        h("div", {}, field("Protected terms, one per line", lines(s.terms), (v) => { s.terms = fromLines(v); save(); }, { area: true, rows: 3 }), field("Claims that must survive, one per line", lines(s.claims), (v) => { s.claims = fromLines(v); save(); }, { area: true, rows: 3 }),
+          h("div", { class: "row" }, field("Application name", a.name, (v) => { a.name = v; save(); }, { wrap: "grow" }), field("Deadline", a.deadline, (v) => { a.deadline = v; save(); }, { wrap: "grow" })),
+          h("div", { class: "row" }, twoStep("Delete this section", "Press again to delete", () => { if (a.sections.length > 1) { drop("map-" + s.id); a.sections.splice(a.sections.indexOf(s), 1); ui.sec = 0; save(); } else ui.msg = "An application needs at least one section."; draw(); }, "quiet"),
+            twoStep("Delete application", "Press again to delete", () => { a.sections.forEach((x) => drop("map-" + x.id)); drop("app-" + a.id); ui.app = (apps()[0] || {}).id || null; draw(); }, "quiet")))));
+  }
+  function ownerLine(s) {
+    const o = C.countOwners(s.parts || []);
+    return o.total ? `${o.percentMine}% your words: ${o.me} new${o.reused ? `, ${o.reused} reused from old applications` : ""}. ${o.template} template words, ${o.ai} AI words you approved.` : "";
+  }
+  function draftPane(a, s) {
+    const count = h("span", { class: "soft" }), who = h("p", { class: "soft" });
+    const recount = () => { const n = C.words(textOf(s)); count.textContent = `${n} words${s.max ? ` of ${s.max}` : ""}`; count.className = s.max && n > +s.max ? "bad" : "soft"; who.textContent = ownerLine(s); };
+    recount();
+    const t = h("textarea", { id: "draft", class: "page", rows: 16, value: textOf(s), "aria-label": "My draft", placeholder: "Write here, or use a tool to add to this draft.", oninput: () => { const k = C.paragraphs(textOf(s)).length; s.parts = C.editParts(s.parts || [], t.value, "me"); saveApp(); recount(); if (C.paragraphs(t.value).length !== k && (ui.add || !k || !t.value.trim())) draw(); } });
+    return [h("div", { class: "row" }, h("h2", { class: "grow", style: "margin:0" }, "My draft"), count), t,
+      h("div", { class: "row" }, btn("Suggest changes", () => suggest(a, s), "main", { disabled: !!busy || !sample }), btn("Copy draft", async () => { try { await navigator.clipboard.writeText(textOf(s)); ui.msg = "Copied."; } catch (e) { ui.copyOut = { filename: "draft.txt", data: textOf(s) }; } draw(); }), btn("Download", () => saveFile("draft.txt", textOf(s)))),
+      who, h("p", { class: "soft" }, "Suggest changes shows Claude's edits to this draft. Nothing changes until you accept.")];
+  }
+  function checksPanel(a, s) {
+    if (!textOf(s).trim()) return null;
+    const cs = C.check(textOf(s), asDraft(s), bib(), textOf(s)).filter((c) => !["newcites"].includes(c.id)), bad = cs.filter((c) => c.ok === false).length;
+    s.claimsOk = s.claimsOk || {};
+    const log = () => `Apply change log\n${a.name}: ${s.title}\n\n` + ((s.changeLog || []).map((x, i) => `${i + 1}. ${when(x.at)} ${x.mine !== undefined ? "MY WORDING: " + (x.mine.trim() || "(removed)") : x.accepted ? "ACCEPTED" : "KEPT MINE"}\n   Mine: ${x.before.trim() || "(nothing)"}\n   Suggested: ${x.after.trim() || "(remove)"}`).join("\n") || "No AI changes.") + `\n\n${ownerLine(s)}`;
+    return h("details", { class: "rules" }, h("summary", {}, h("strong", {}, "Checks and finishing"), bad ? h("span", { class: "bad" }, ` (${bad} to fix)`) : " (code checks are fine)"),
+      checkList(cs), h("div", { class: "row" }, btn("Check again", draw, "quiet")), h("p", { class: "soft" }, "Citation checks cover author–year and [@key] citations, not footnotes. Words you cut and paste back later may count as yours."),
+      s.claims.length ? h("div", {}, h("h3", {}, "I confirm each claim is still here"), s.claims.map((c) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!s.claimsOk[c], onchange: (e) => { s.claimsOk[c] = e.target.checked; saveApp(); } }), c))) : null,
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!s.submit, onchange: (e) => { s.submit = e.target.checked; saveApp(); } }), "I would submit this section."),
+      h("div", { class: "row" }, btn("Download change log", () => saveFile("change-log.txt", log()))));
+  }
+  function versionsPanel(a, s) {
+    const v = s.versions || [];
+    if (!v.length) return null;
+    return h("details", { class: "rules" }, h("summary", {}, h("strong", {}, "Earlier versions"), ` (${v.length})`), h("p", { class: "soft" }, "Apply saves one before each big change. The last 12 are kept."),
+      v.map((x, i) => h("details", {}, h("summary", {}, `${when(x.at)}: ${x.label}`), h("pre", {}, C.sourceText(x.parts)), h("div", { class: "row" }, twoStep("Bring this back", "Press again; your draft is kept as a version", () => { const back = copy(x.parts); snapshot(s, "Before bringing back a version"); s.parts = back; s.proposal = null; saveApp(); ui.msg = "Brought back."; draw(); })))));
+  }
+
+  // ---------- Adding to the draft ----------
+  // Every tool adds in the same way: choose a place, then choose the wording.
+  // ui.add = {key, after, reason}; parts = what would be added; kept = Madlibs answers to protect.
+  function addButton(a, s, key, label, getParts, opts = {}) { // getParts is read again when you press Add, so late edits are included
+    const text = C.sourceText(getParts()).trim(), open = ui.add && ui.add.key === key;
+    if (!text) return null;
+    const here = opts.done !== undefined && inDraft(s, text), before = opts.done !== undefined && wasAdded(s, text);
+    if (here) return h("p", { class: "ok" }, h("strong", {}, "In your draft"));
+    if (before && !open) return h("div", { class: "row" }, h("strong", { class: "ok" }, "Added, then edited in your draft"), btn("Add again", () => { ui.add = { key, after: C.paragraphs(textOf(s)).length, reason: "" }; draw(); }, "quiet", { disabled: !!s.proposal }));
+    if (s.proposal) return h("p", { class: "soft" }, "Finish reviewing on the left before adding more.");
+    const ps = C.paragraphs(textOf(s));
+    if (!open) return btn(label, () => { ui.add = { key, after: ps.length, reason: "" }; draw(); }, "main");
+    const first = (t) => squash(t).split(" ").slice(0, 7).join(" ") + (C.words(t) > 7 ? "…" : "");
+    const sel = h("select", { "aria-label": "Where should it go?", onchange: () => { ui.add.after = +sel.value; ui.add.reason = ""; draw(); } }, ps.length ? [h("option", { value: "0", selected: ui.add.after === 0 }, "At the start"), ps.map((p, i) => h("option", { value: String(i + 1), selected: ui.add.after === i + 1 }, i === ps.length - 1 ? `At the end, after “${first(p.text)}”` : `After “${first(p.text)}”`))] : h("option", { value: "0" }, "Your draft is empty"));
+    const put = (fit) => {
+      const parts = getParts();
+      if (!C.sourceText(parts).trim()) return;
+      snapshot(s, "Before adding " + (opts.what || "text"));
+      const r = C.insertParts(s.parts || [], ui.add.after, parts);
+      s.parts = r.parts; s.kept = [...new Set([...(s.kept || []), ...(opts.kept || [])])]; if (opts.adapted) s.adapted = true;
+      s.added = [...new Set([...(s.added || []), squash(C.sourceText(parts)), ...(opts.also ? opts.also() : []).map(squash)])].slice(-300);
+      ui.add = null; saveApp();
+      if (fit) return fitIt(a, s, r.start, r.end);
+      ui.msg = "Added exactly as written. It's selected in your draft."; draw();
+      const t = $("draft");
+      if (t) { t.focus({ preventScroll: true }); t.setSelectionRange(r.start, r.end); t.scrollTop = Math.max(0, (t.scrollHeight * r.start) / Math.max(1, t.value.length) - 60); t.scrollIntoView({ block: "nearest" }); }
+    };
+    return h("div", { class: "note adding" }, h("strong", {}, "1. Where should it go?"), sel, ui.add.reason ? h("p", {}, "Claude suggests this place: " + ui.add.reason) : null,
+      ps.length > 1 ? h("div", { class: "row" }, btn("Let Claude suggest a place", () => place(a, s, C.sourceText(getParts())), null, { disabled: !!busy || !sample })) : null,
+      h("strong", {}, "2. How should it go in?"),
+      h("div", { class: "row" }, btn("Add exactly as written", () => put(false), "main", { disabled: !!busy }), btn("Add, then suggest edits to it", () => put(true), null, { disabled: !!busy || !sample }), btn("Cancel", () => { ui.add = null; draw(); }, "quiet")));
+  }
+  const place = (a, s, text) => working("Choosing a place…", async () => {
+    const section = asDraft(s), n = C.paragraphs(textOf(s)).length;
+    const run = await record("place", { version: "tool", where: `${a.name}: ${s.title}, place` }, (log) => C.suggestPlace({ section, text, ask, log }));
+    const r = run.result;
+    if (r.type === "place" && ui.add && C.paragraphs(textOf(s)).length === n) { ui.add.after = r.after; ui.add.reason = r.reason || "no reason given"; ui.msg = ""; } else if (r.type !== "place") ui.msg = r.text; else ui.msg = "Your draft changed, so choose the place again.";
+  });
+  function propose(a, s, r, run, what) {
+    s.proposal = { ...r, parts: copy(s.parts), runId: run.id, what, decisions: C.changes(r.segs).map(() => null) };
+    ui.reviewMsg = ""; ui.seg = null; ui.edit = null; ui.add = null; ui.msg = ""; put("app-" + a.id, a);
+  }
+  const fitIt = (a, s, start, end) => working("Added. Now suggesting edits to the new passage only…", async () => {
+    const section = asDraft(s), source = textOf(s);
+    const run = await record("fit", { version: "tool", where: `${a.name}: ${s.title}, new passage` }, (log) => C.fitPassage({ section, start, end, docs: docs(), bib: bib(), ask, log }));
+    const r = run.result;
+    if (textOf(s) !== source) ui.msg = "It was added as written. You changed the draft meanwhile, so the suggested edits were set aside.";
+    else if (r.type === "draft" && C.changes(r.segs).length) propose(a, s, r, run, "the new passage");
+    else ui.msg = r.type === "draft" ? "Added exactly as written. Claude suggested no edits to it." : "It was added as written. " + r.text;
+  });
+  const suggest = (a, s) => working("Working on suggested changes. Your draft stays as it is…", async () => {
+    const section = asDraft(s), source = textOf(s);
+    const run = await record("assemble", { version: "baseline", where: `${a.name}: ${s.title}` }, (log) => C.assemble({ section, docs: docs(), bib: bib(), version: "baseline", ask, log }));
+    const r = run.result;
+    if (r.type !== "draft") ui.msg = (r.type === "ask" ? "Apply needs your answer: " : "") + r.text;
+    else if (textOf(s) !== source) ui.msg = "You changed the draft while Claude was working, so these suggestions were set aside. Press Suggest changes again.";
+    else if (!C.changes(r.segs).length) ui.msg = "Claude suggested no changes.";
+    else propose(a, s, r, run, "your draft");
+  });
+
+  // ---------- Reviewing changes inside the draft ----------
+  function review(a, s) {
+    const p = s.proposal, ch = C.changes(p.segs), left = p.decisions.filter((d) => d === null).length, rs = asDraft(s);
+    const risk = ch.map((_, k) => C.riskOf(p, k, rs)), n = (f) => p.decisions.filter(f).length;
+    const step = (label) => { p.past = [...(p.past || []), { label, d: p.decisions.slice() }].slice(-40); };
+    const undo = () => { const x = p.past.pop(); p.decisions = x.d; ui.edit = null; ui.seg = null; ui.reviewMsg = `Undone: ${x.label}.`; saveApp(); draw(); };
+    const decide = (v) => { step(`${v === true ? "Accept" : v === false ? "Keep mine" : v === null ? "Undecide" : "Your wording"} (change ${ui.seg + 1})`); ui.reviewMsg = ""; p.decisions[ui.seg] = v; ui.edit = null; if (v !== null) { const next = p.decisions.indexOf(null, ui.seg), any = p.decisions.indexOf(null); ui.seg = next >= 0 ? next : any >= 0 ? any : null; } saveApp(); draw(); };
+    const many = (d, msg, label) => { step(label); p.decisions = d; ui.seg = d.indexOf(null) >= 0 ? d.indexOf(null) : null; ui.edit = null; ui.reviewMsg = msg; saveApp(); draw(); };
+    const menu = (k) => {
+      const g = ch[k];
+      if (ui.edit !== null) {
+        const t = h("textarea", { id: "edit-change", rows: 3, value: ui.edit, "aria-label": "Your wording", oninput: () => (ui.edit = t.value) });
+        return h("span", { class: "pop" }, t, h("span", { class: "row" }, btn("Use my wording", () => decide({ edit: ui.edit }), "main"), btn("Cancel", () => { ui.edit = null; draw(); })));
+      }
+      return h("span", { class: "pop", role: "group", "aria-label": `Change ${k + 1} of ${ch.length}` }, risk[k].length ? h("span", { class: "bad" }, "Look closely. " + risk[k].join(". ") + ".") : null, h("span", { class: "row" },
+        btn("Accept", () => decide(true), "main", { id: "accept-change" }), btn("Keep mine", () => decide(false)), btn("Edit", () => { ui.edit = g.ins; draw(); const e = $("edit-change"); if (e) e.focus(); }),
+        p.decisions[k] !== null ? btn("Undecide", () => decide(null), "quiet") : null, btn("Close", () => { ui.seg = null; ui.edit = null; draw(); }, "quiet")));
+    };
+    let i = -1;
+    const sheet = h("div", { class: "sheet page", onkeydown: (e) => { if (e.key === "Escape" && ui.seg !== null) { ui.seg = null; ui.edit = null; draw(); } } }, p.segs.map((g) => {
+      if (g.eq) return g.text;
+      const k = ++i, d = p.decisions[k], own = d && typeof d.edit === "string", state = d === true ? "Accepted" : own ? "Your wording" : d === false ? "Kept yours" : "Not decided";
+      const shown = d === true ? (g.ins ? h("ins", {}, g.ins) : null) : own ? d.edit : d === false ? g.del : [g.del ? h("del", {}, g.del) : null, g.ins ? h("ins", {}, g.ins) : null];
+      const blank = (d === true && !g.ins.trim()) || (d === false && !g.del.trim()) || (own && !d.edit.trim());
+      return [h("button", { type: "button", id: "change-" + k, "data-s": d === null ? "open" : d === false ? "no" : "yes", "data-risk": risk[k].length && d === null ? "1" : null, class: ui.seg === k ? "sel change" : "change", "aria-expanded": String(ui.seg === k), "aria-label": `Change ${k + 1}. Yours: “${g.del.trim() || "nothing"}”. Suggested: “${g.ins.trim() || "remove"}”. ${state}.${risk[k].length ? " Look closely." : ""}`, onclick: () => { ui.seg = ui.seg === k ? null : k; ui.edit = null; draw(); } }, shown, blank ? "·" : null), ui.seg === k ? menu(k) : null];
+    }));
+    const risky = p.decisions.filter((d, k) => d === null && risk[k].length).length;
+    return [h("h2", {}, "My draft: reviewing changes"),
+      p.problems.length ? h("div", { class: "note warn" }, h("p", {}, p.what === "the new passage" ? "These edits would cause a problem." : "Apply tried twice and couldn't fix this. What should change, or what can be cut?"), p.problems.map((x) => h("p", {}, x))) : null,
+      h("p", { class: "soft" }, `Suggestions for ${p.what || "your draft"}. ${ch.length} changes: ${n((d) => d === true)} accepted, ${n((d) => d === false)} kept yours, ${n((d) => d && typeof d.edit === "string")} in your wording, ${left} left${risky ? ` (${risky} to look at closely)` : ""}. Click a marked change. Blue is suggested, red would be removed, and a red outline means look closely. Approve all takes only small wording and grammar changes, and can't judge meaning.`),
+      h("div", { class: "row" }, btn("Approve all", () => { const r = C.approveAll(p, rs); many(r.decisions, r.left ? `${r.accepted} accepted. ${r.left} need a closer look, so they were left for you.` : `${r.accepted} accepted.`, "Approve all"); }, "main", { disabled: !left }),
+        btn("Keep mine for the rest", () => many(p.decisions.map((d) => (d === null ? false : d)), "The rest stay as you wrote them.", "Keep mine for the rest"), null, { disabled: !left }),
+        btn((p.past || []).length ? "Undo: " + p.past[p.past.length - 1].label : "Undo", undo, null, { disabled: !(p.past || []).length })), ui.reviewMsg ? h("p", { role: "status" }, h("strong", {}, ui.reviewMsg)) : null, sheet,
+      h("div", { class: "row" }, btn(left ? `Finish review (${left} left)` : "Finish review", () => finish(s), "main", { disabled: left > 0 }), twoStep("Discard all suggestions", "Press again; your draft stays as it was", () => { s.proposal = null; ui.reviewMsg = ""; saveApp(); draw(); }, "quiet"))];
+  }
+  function finish(s) {
+    const p = s.proposal, ai = C.withoutEdits(p.segs, p.decisions), mine = C.applyDecisions(p.segs, p.decisions);
+    const log = C.changes(p.segs).map((g, i) => ({ at: Date.now(), before: g.del, after: g.ins, accepted: p.decisions[i] === true, mine: p.decisions[i] && typeof p.decisions[i].edit === "string" ? p.decisions[i].edit : undefined }));
+    if (p.decisions.some((d) => d !== false)) snapshot(s, "Before accepting changes");
+    s.parts = C.editParts(C.editParts(p.parts, ai, "ai"), mine, "me");
+    s.changeLog = [...(s.changeLog || []), ...log].slice(-400);
+    const run = items.get("run-" + p.runId);
+    if (run) { run.events.push({ step: "my decisions", at: Date.now(), data: { accepted: log.filter((x) => x.accepted).length, edited: log.filter((x) => x.mine !== undefined).length, rejected: log.filter((x) => !x.accepted && x.mine === undefined).length, changes: log } }, { step: "final checks", at: Date.now(), data: { checks: C.check(mine, asDraft(s), bib(), p.source), ownership: C.countOwners(s.parts) } }); put("run-" + run.id, run); }
+    s.proposal = null; ui.reviewMsg = ""; ui.seg = null; saveApp(); ui.msg = "Review finished. Your draft is updated, and the earlier version is kept below."; draw();
+  }
+
+  // ---------- Tools ----------
+  function tools(a, s) {
+    const cur = TOOLS[s.tool] ? s.tool : "interview";
+    return [h("div", { class: "row", role: "group", "aria-label": "Add to my draft with" }, Object.entries(TOOLS).map(([k, v]) => btn(v, () => { s.tool = k; ui.add = null; saveApp(); draw(); }, null, { "aria-pressed": String(k === cur) }))),
+      { interview: interviewTool, madlibs: madlibsTool, adapt: adaptTool, hints: hintsTool }[cur](a, s)];
+  }
+  const me = (t) => [{ text: t.trim(), owner: "me" }];
+  function interviewTool(a, s) {
+    const qa = s.qa, last = qa[qa.length - 1], has = textOf(s).trim();
+    const basis = (x) => [(x.badQuotes || []).length ? h("p", { class: "bad" }, "Not found in your materials: “" + x.badQuotes.join("”; “") + "”. Claude may have made up this quotation.") : null,
+      x.basis && x.basis.length ? h("details", {}, h("summary", {}, "What this question is based on"), x.basis.map((p) => h("div", { class: "note" }, h("p", {}, "“" + p.text + "”"), h("p", { class: "soft" }, [p.name, p.date].filter(Boolean).join(", "))))) : null];
+    const item = (x, i, big) => h("div", { class: big ? "" : "note" }, big ? h("p", { class: "q" }, x.q) : h("p", {}, h("strong", {}, x.q)), basis(x),
+      h("label", {}, big ? "My answer" : "Answer", (() => { const t = h("textarea", { rows: big ? 5 : 3, value: x.a, id: `answer-${i}`, "aria-label": `Answer ${i + 1}`, oninput: () => { const was = !!x.a.trim(); x.a = t.value; saveApp(); if (was !== !!x.a.trim()) draw(); }, onchange: () => setTimeout(draw, 250) }); return t; })()),
+      addButton(a, s, "qa" + i, "Add to my draft…", () => (x.a.trim() ? me(x.a) : []), { what: "an interview answer", done: inDraft(s, x.a) }) || h("p", { class: "soft" }, "Answer first. Then you can add it to your draft."),
+      h("div", { class: "row" }, twoStep(big && !x.a.trim() ? "Skip this question" : "Remove this question", "Press again to remove it", () => { qa.splice(i, 1); ui.add = null; saveApp(); draw(); }, "quiet")));
+    const loose = qa.filter((x) => x.a.trim() && !inDraft(s, x.a) && !wasAdded(s, x.a));
+    return [h("p", { class: "soft" }, "Claude asks and you answer. An answer joins your draft only when you add it."),
+      has ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: s.askAboutDraft !== false, onchange: (e) => { s.askAboutDraft = e.target.checked; saveApp(); } }), "Ask about gaps in my draft") : null,
+      last ? item(last, qa.length - 1, true) : h("p", {}, mats().length ? "Questions are based on your materials." : "Add materials first so questions can be about your work."),
+      h("div", { class: "row" }, btn(qa.length ? "Next question" : "Ask me a question", () => { if (last && !last.a.trim()) { ui.msg = "Answer the question first, or skip it."; draw(); return; } question(a, s); }, last && last.a.trim() && loose.includes(last) ? null : "main", { disabled: !!busy || !sample })),
+      loose.length > 1 ? h("div", {}, h("p", { class: "soft" }, `${loose.length} answers aren't in your draft yet.`), addButton(a, s, "qa-all", `Add all ${loose.length} to my draft…`, () => me(loose.map((x) => x.a.trim()).join("\n\n")), { what: "interview answers", also: () => loose.map((x) => x.a) })) : null,
+      qa.length > 1 ? h("details", {}, h("summary", {}, `Earlier questions (${qa.length - 1})`), qa.slice(0, -1).map((x, i) => item(x, i, false)).reverse()) : null];
+  }
+  const question = (a, s) => working("Reading your materials and thinking of a question…", async () => {
+    const section = asDraft(s);
+    section.draft = s.askAboutDraft !== false ? textOf(s) : "";
+    const run = await record("question", { version: "baseline", where: `${a.name}: ${s.title}` }, (log) => C.nextQuestion({ section, docs: docs(), version: "baseline", ask, log }));
+    const r = run.result;
+    if (r.type === "question") { s.qa.push({ q: r.text, a: "", basis: r.basis, badQuotes: r.badQuotes || [] }); put("app-" + a.id, a); ui.msg = ""; ui.add = null; } else ui.msg = r.text;
+  });
+  function hintsTool(a, s) {
+    const hits = h("div", {}), q = h("input", { type: "search", "aria-label": "Search my materials", placeholder: "Search my materials", value: ui.hintText || "", oninput: () => (ui.hintText = q.value), onkeydown: (e) => { if (e.key === "Enter") find(); } });
+    const find = () => { ui.hintShown = true; const r = C.search(docs(), q.value, 6); hits.replaceChildren(...(r.length ? r.map((p) => h("div", { class: "note" }, h("p", {}, "“" + p.text + "”"), h("p", { class: "soft" }, [p.name, p.date].filter(Boolean).join(", ")))) : [h("p", { class: "soft" }, "No matches.")])); };
+    if (ui.hintShown && q.value) find();
+    return [h("p", { class: "soft" }, "Your own words only. Nothing here comes from Claude."), h("div", { class: "row" }, h("div", { class: "grow" }, q), btn("Search", find, "main")), hits];
+  }
+  function madlibsTool(a, s) {
+    const save = saveApp, T0 = s.template || (s.template = []), sec = { mode: "madlibs", template: T0 }, full = T0.length && !C.blankAnswers(sec).some((x) => !x), parts = full ? C.sourceParts(sec) : [];
+    const left = C.blankAnswers(sec).filter((x) => !x).length;
+    return [templateMaker(a, s), T0.map((t, i) => {
+      const pieces = t.text.split(/_{2,}/);
+      t.answers = t.answers || [];
+      const move = (d) => { const j = i + d; if (j < 0 || j >= T0.length) return; [T0[i], T0[j]] = [T0[j], T0[i]]; save(); draw(); };
+      const edit = h("textarea", { rows: 2, value: t.text, "aria-label": "Edit sentence " + (i + 1), oninput: (e) => { t.text = e.target.value; save(); }, onchange: () => draw() });
+      return h("div", {}, h("div", { class: "line" }, pieces.map((p, k) => [p, k < pieces.length - 1 && h("input", { value: t.answers[k] || "", "aria-label": `Sentence ${i + 1}, blank ${k + 1}`, oninput: (e) => { while (t.answers.length <= k) t.answers.push(""); const was = !!(t.answers[k] || "").trim(); t.answers[k] = e.target.value; save(); if (was !== !!e.target.value.trim()) draw(); } })])),
+        h("details", {}, h("summary", {}, "Change this sentence"), edit, h("div", { class: "row" }, btn("Move up", () => move(-1)), btn("Move down", () => move(1)), twoStep("Delete", "Press again to delete", () => { T0.splice(i, 1); save(); draw(); }))));
+    }), btn("Add my own sentence", () => { T0.push({ text: "New sentence with a __.", answers: [] }); save(); draw(); }, "quiet"),
+      T0.length ? h("div", {}, full ? addButton(a, s, "madlibs", "Add to my draft…", () => C.sourceParts(sec), { what: "Madlibs", kept: C.blankAnswers(sec), done: inDraft(s, C.sourceText(parts)) }) : h("p", { class: "soft" }, `${left} blank${left === 1 ? "" : "s"} left. Fill every blank, or delete that sentence, to add this to your draft.`)) : null,
+      h("p", { class: "soft" }, "Template words are counted separately from yours. After you add it, your answers are protected from AI changes.")];
+  }
+  function templateMaker(a, s) {
+    const from = (s.from = s.from || { guidelines: true, interview: true, materials: true }), answered = (s.qa || []).filter((x) => (x.a || "").trim()).length, n = mats().length;
+    const tick = (k, label, has) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!from[k], onchange: (e) => { from[k] = e.target.checked; saveApp(); } }), label + (has ? "" : " (nothing there yet)"));
+    const p = s.newTemplate, filled = (s.template || []).some((t) => (t.answers || []).some((x) => (x || "").trim()));
+    const take = () => {
+      if ((s.template || []).length) s.oldTemplates = [{ at: Date.now(), template: s.template }, ...(s.oldTemplates || [])].slice(0, 5);
+      s.template = p.sentences.map((text) => ({ text, answers: [] })); s.newTemplate = null; saveApp(); draw();
+    };
+    return h("div", {}, h("div", { class: "note" }, h("strong", {}, "Make a template from"),
+        tick("guidelines", "The funder's instructions", (s.instructions || "").trim()), tick("interview", `My interview answers (${answered})`, answered), tick("materials", `My materials (${n})`, n),
+        h("div", { class: "row" }, btn((s.template || []).length || p ? "Make a different template" : "Make a template", () => makeTemplate(a, s), p || (s.template || []).length ? null : "main", { disabled: !!busy || !sample })),
+        h("p", { class: "soft" }, "Apply writes the sentence shapes and may reuse your exact key terms. Your ideas go in the blanks.")),
+      p ? h("div", { class: "note" }, h("strong", {}, "New template"), p.problems.length ? h("div", {}, p.problems.map((x) => h("p", { class: "bad" }, x))) : null,
+        h("ol", { class: "page" }, p.sentences.map((x) => h("li", {}, x))),
+        h("p", { class: "soft" }, `Based on: ${[p.used.guidelines && "funder's instructions", p.used.interview && "interview", ...p.used.materials].filter(Boolean).join(", ")}. ${p.terms.length ? "Your terms reused: " + p.terms.join(", ") + "." : "None of your terms reused."}`),
+        h("div", { class: "row" }, filled ? twoStep("Use this template", "Press again; your filled template is kept below", take, "main") : btn("Use this template", take, "main"), btn("Don't use it", () => { s.newTemplate = null; saveApp(); draw(); }))) : null,
+      (s.oldTemplates || []).length ? h("details", {}, h("summary", {}, "Earlier templates and answers"), s.oldTemplates.map((o, i) => h("div", {}, h("p", { class: "soft" }, when(o.at)), h("pre", {}, C.sourceText(C.sourceParts({ mode: "madlibs", template: o.template }))), btn("Bring back", () => { const cur = s.template; s.oldTemplates.splice(i, 1); if (cur.length) s.oldTemplates.unshift({ at: Date.now(), template: cur }); s.template = o.template; saveApp(); draw(); })))) : null);
+  }
+  const makeTemplate = (a, s) => working("Making a template from the sources you ticked…", async () => {
+    const section = copy(s), previous = (s.newTemplate ? s.newTemplate.sentences : (s.template || []).map((t) => t.text));
+    const run = await record("template", { version: "baseline", where: `${a.name}: ${s.title}` }, (log) => C.generateTemplate({ section, docs: docs(), from: section.from, previous, ask, log }));
+    const r = run.result;
+    if (r.type === "template") { s.newTemplate = r; put("app-" + a.id, a); ui.msg = ""; } else ui.msg = r.text;
+  });
+  // Adapt: compare old applications with this section, carry passages over, and fill the gaps.
+  const KIND = { leftover: "Old detail", outdated: "May be outdated", audience: "Audience" };
+  function adaptTool(a, s) {
+    const ad = (s.adapt = s.adapt || { from: [], answers: {} }), map = items.get("map-" + s.id), all = mats(), save = saveApp;
+    ad.answers = ad.answers || {}; ad.from = (ad.from || []).filter((x) => all.some((m) => m.id === x));
+    const sorted = all.slice().sort((x, y) => (y.type === "past application") - (x.type === "past application"));
+    const passage = (p, tag) => h("div", { class: "note" }, h("p", {}, "“" + p.text + "”"), h("p", { class: "soft" }, [p.name, p.date].filter(Boolean).join(", ")),
+      map.problems.filter((x) => x.passage === p.id).map((x) => h("p", { class: "bad" }, `${KIND[x.kind]}: “${x.words}”${x.why ? `. ${x.why.replace(/[.]$/, "")}.` : ""}`, x.newer ? h("span", { class: "soft" }, ` Newer (${[x.newer.name, x.newer.date].filter(Boolean).join(", ")}): “${x.newer.text}”`) : null)),
+      addButton(a, s, `old${tag}-${p.id}`, "Add this passage…", () => [{ text: p.text, owner: "reused" }], { what: "an old passage", adapted: true, done: inDraft(s, p.text) }));
+    const pick = h("div", { class: "note" }, h("strong", {}, "Old applications to adapt"), sorted.length ? sorted.map((m) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: ad.from.includes(m.id), onchange: (e) => { ad.from = e.target.checked ? [...ad.from, m.id] : ad.from.filter((x) => x !== m.id); save(); } }), `${m.name || "Untitled"} (${m.type}, ${m.date || "no date"})`)) : h("p", {}, "Upload or paste the old application in My materials first."),
+      h("div", { class: "row" }, btn(map ? "Compare again" : "Compare with this section", () => compare(a, s), map ? null : "main", { disabled: !!busy || !sample })),
+      h("p", { class: "soft" }, "Your newer materials are checked for conflicts, so dates in My materials matter. This tool isn't covered by the ten tests."));
+    if (!map) return pick;
+    const done = map.needs.filter((n) => n.status === "covered").length, used = new Set(map.needs.flatMap((n) => n.passages)), rest = map.passages.filter((p) => !used.has(p.id));
+    return [pick, h("h3", {}, `What the new funder asks for: ${done} of ${map.needs.length} covered by old text`), h("p", { class: "soft" }, "This is Claude's reading. Check it against the instructions."),
+      map.instructions !== s.instructions ? h("p", { class: "bad" }, "The instructions changed after this comparison. Compare again.") : null,
+      map.needs.map((n, i) => {
+        const k = n.need, v = ad.answers[k] || "", ans = h("textarea", { rows: 3, value: v, "aria-label": `Answer: ${n.need}`, oninput: () => { const was = !!(ad.answers[k] || "").trim(); ad.answers[k] = ans.value; save(); if (was !== !!ans.value.trim()) draw(); }, onchange: () => setTimeout(draw, 250) });
+        return h("details", { open: n.status !== "covered" }, h("summary", {}, h("strong", { class: n.status === "covered" ? "ok" : "bad" }, { covered: "Covered", partly: "Partly covered", missing: "Missing" }[n.status]), ". ", n.need),
+          n.inInstructions ? h("p", { class: "soft" }, "Instructions: “" + n.words + "”") : h("p", { class: "bad" }, "These words aren't in the instructions, so this may not be a real requirement."),
+          n.passages.map((x) => passage(map.passages.find((p) => p.id === x), i)),
+          n.question ? h("div", {}, h("p", {}, n.question), ans, addButton(a, s, "gap" + i, "Add to my draft…", () => ((ad.answers[k] || "").trim() ? me(ad.answers[k]) : []), { what: "an answer", done: inDraft(s, v) })) : null);
+      }),
+      rest.length ? h("details", {}, h("summary", {}, `Old passages that don't match a requirement (${rest.length})`), rest.map((p) => passage(p, "r"))) : null,
+      map.dropped.length ? h("details", {}, h("summary", {}, `Left out by Apply's checks (${map.dropped.length})`), map.dropped.map((x) => h("p", { class: "soft" }, x))) : null];
+  }
+  const compare = (a, s) => working("Comparing your old text with the new instructions…", async () => {
+    const section = copy(s), every = docs(), from = section.adapt.from, instructions = s.instructions;
+    const run = await record("adapt", { version: "adapt", where: `${a.name}: ${s.title}, adapt` }, (log) => C.compareOld({ section, appName: a.name, old: every.filter((d) => from.includes(d.id)), others: every.filter((d) => !from.includes(d.id)), ask, log }));
+    const r = run.result;
+    if (r.type === "map") { put("map-" + s.id, { k: "map", at: Date.now(), instructions, needs: r.needs, problems: r.problems, passages: r.passages, dropped: r.dropped }); ui.msg = ""; } else ui.msg = r.text;
+  });
+  function screenMaterials() {
+    const d = ui.draft;
+    const file = h("input", { type: "file", id: "upload", accept: ".pdf,.docx,.txt,.md", onchange: async () => {
+      const f = file.files[0];
+      if (!f) return;
+      ui.msg = `Reading ${f.name}…`; draw();
+      try {
+        const r = await readFile(f);
+        ui.msg = r.warn;
+        if (r.text) ui.draft = { id: id(), name: f.name, date: new Date(f.lastModified).toISOString().slice(0, 10), type: "paper", voice: false, text: r.text, isNew: true };
+      } catch (e) { ui.msg = `${f.name} couldn't be read. ${e.message || ""} Paste its text instead.`; }
+      draw();
+    } });
+    const zot = h("input", { type: "file", accept: ".bib,.csv,.txt", onchange: async () => {
+      const f = zot.files[0];
+      if (!f) return;
+      const entries = C.parseZotero(f.name, await f.text());
+      if (entries.length) { put("zotero", { k: "zotero", name: f.name, at: Date.now(), entries }); ui.msg = `${entries.length} sources loaded.`; } else ui.msg = "No sources were found. Your earlier list was kept. Use a BibTeX or CSV export from Zotero.";
+      draw();
+    } });
+    if (d) return [h("h2", {}, d.isNew ? "Check the text before saving" : "Edit material"), h("p", { class: "soft" }, "Fix headers, footnotes, or broken lines if they matter. A file's date can be wrong, so check it too."),
+      field("Name", d.name, (v) => (d.name = v)), h("div", { class: "row" }, field("Date written", d.date, (v) => (d.date = v), { type: "date", wrap: "grow" }),
+        h("label", { class: "grow" }, "Type", h("select", { onchange: (e) => (d.type = e.target.value) }, ["paper", "past application", "notes", "other"].map((x) => h("option", { value: x, selected: x === d.type }, x))))),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: d.voice, onchange: (e) => (d.voice = e.target.checked) }), "Use as a writing sample (the first two checked are used)"),
+      field(`Text (${C.words(d.text)} words)`, d.text, (v) => (d.text = v), { area: true, cls: "page", rows: 16 }),
+      h("div", { class: "row" }, btn("Save material", () => {
+        if (!d.text.trim()) { ui.msg = "There is no text to save."; return draw(); }
+        const old = items.get("mat-" + d.id);
+        saveMat({ k: "mat", id: d.id, name: d.name, date: d.date, type: d.type, voice: !!d.voice, added: old ? old.added : Date.now(), parts: old ? old.parts : 0 }, d.text);
+        ui.draft = null; ui.msg = "Material saved."; draw();
+      }, "main"), btn("Cancel", () => { ui.draft = null; draw(); }))];
+    const z = items.get("zotero");
+    return [h("h2", {}, "My materials"), h("p", {}, "Materials are stored on Claude's servers. Matching passages are sent to Claude when you ask for a question, and writing samples when you ask for changes."),
+      h("div", { class: "row" }, h("label", { class: "grow" }, "Upload PDF, Word, or text", file), btn("Paste text instead", () => { ui.draft = { id: id(), name: "", date: new Date().toISOString().slice(0, 10), type: "notes", voice: false, text: "", isNew: true }; ui.msg = ""; draw(); })),
+      h("div", { class: "list" }, mats().length ? mats().map((m) => h("div", { class: "row" }, h("span", { class: "grow" }, h("strong", {}, m.name || "Untitled"), h("br"), h("span", { class: "soft" }, `${m.type}, ${m.date || "no date"}, ${C.words(matText(m))} words${m.voice ? ", writing sample" : ""}`)),
+        btn("Open", () => { ui.draft = { ...m, text: matText(m) }; draw(); }), twoStep("Delete", "Press again to delete", () => { for (let i = 0; i < m.parts; i++) drop(`txt-${m.id}-${i}`); drop("mat-" + m.id); draw(); }, "quiet"))) : h("p", {}, "Nothing here yet.")),
+      h("h3", {}, "Zotero list"), h("p", {}, z ? `${z.entries.length} sources from ${z.name}, loaded ${when(z.at)}.` : "Not loaded. In Zotero, export your library as BibTeX or CSV."), h("label", {}, "Load Zotero export", zot)];
+  }
+
+  // ---------- Tests ----------
+  // FROZEN names the build whose runs count for each version. Until a version is frozen, its runs are only trials.
+  const FROZEN = { baseline: "1.0 Baseline" };
+  const LABEL = { baseline: "Baseline", exp1: "Experiment 1", exp2: "Experiment 2" };
+  const caseOf = (run) => T.cases.find((x) => x.id === run.testId);
+  const answered = (run) => run.events.filter((e) => e.step === "answer");
+  const comparable = (run) => answered(run).every((e) => e.data.modelAnswered === MODEL);
+  const judged = (run) => (run.judgments || []).slice(-1)[0] || null; // earlier judgments are kept
+  function verdict(run) {
+    const c = caseOf(run), code = run.codeScore, j = judged(run);
+    if (run.result.type === "failed") return "not run";
+    if (!comparable(run)) return "not comparable";
+    if (code === false) return j ? (j.pass ? "pass (I overruled code)" : "fail") : "fail";
+    if (c.judge === "code" && code === true) return "pass";
+    return j ? (j.pass ? "pass" : "fail") : "to judge";
+  }
+  const passed = (v) => v.startsWith("pass");
+  async function runTest(c, version, set) {
+    const run = await record("test", { version, testId: c.id, set: set ? set.id : "", setNumber: set ? set.n : "", official: !!set, where: `${set ? `${LABEL[version]} set ${set.n}` : "Trial"}, test ${c.id}: ${c.name}` }, async (log) => {
+      const args = { section: copy(c.section), docs: copy(c.docs), bib: T.bib, version, ask, log };
+      return c.kind === "question" ? C.nextQuestion(args) : c.kind === "template" ? C.generateTemplate({ ...args, from: c.from, previous: [] }) : C.assemble(args);
+    });
+    run.codeScore = run.result.type === "failed" ? null : T.codeScore(c, run.result, C);
+    if (run.result.type === "draft") { const ch = C.changes(run.result.segs); run.measures = { ...C.ownership(C.sourceParts(c.section), run.result.text, run.result.text), changes: ch.length, largestChangeWords: Math.max(0, ...ch.map((g) => Math.max(C.words(g.del), C.words(g.ins)))) }; }
+    put("run-" + run.id, run);
+    return run;
+  }
+  const testRuns = () => runs().filter((r) => r.kind === "test");
+  const setsOf = (v) => all("set").filter((x) => x.version === v).sort((a, b) => a.n - b.n);
+  const inSet = (set, c) => testRuns().filter((r) => r.set === set.id && (!c || r.testId === c.id));
+  const counted = (set, c) => inSet(set, c).filter((r) => !["not run", "not comparable"].includes(verdict(r)));
+  const need = (c, set) => Math.max(0, T.runsFor(c, set.version) - counted(set, c).length);
+  const unfinished = (set) => T.cases.some((c) => need(c, set) > 0);
+  const total = (v) => T.cases.reduce((s, c) => s + T.runsFor(c, v), 0);
+  const official = (v) => working("Starting…", async () => {
+    let set = setsOf(v).find(unfinished);
+    if (set && set.build !== BUILD) { ui.msg = `Set ${set.n} was started with build ${set.build}. It can't be continued with ${BUILD}.`; return; }
+    if (!set) { const n = setsOf(v).length + 1; set = { k: "set", id: id(), version: v, n, build: BUILD, started: Date.now() }; put("set-" + set.id, set); }
+    for (const c of T.cases) while (need(c, set) > 0) {
+      const w = T.runsFor(c, v);
+      busy.label = `${LABEL[v]} set ${set.n}. Test ${c.id}: ${c.name}, run ${w - need(c, set) + 1} of ${w}`; $("busy-label") ? ($("busy-label").textContent = busy.label) : draw();
+      const r = await runTest(c, v, set), x = verdict(r);
+      if (x === "not run") { ui.msg = `Stopped at test ${c.id}: ${r.result.text} That run isn't counted. Press Continue when you're ready.`; return; }
+      if (x === "not comparable") { ui.msg = `Stopped at test ${c.id}: a different model answered (${answered(r).map((e) => e.data.modelAnswered).join("; ")}). That run isn't counted.`; return; }
+    }
+    ui.msg = `Set ${set.n} is finished. Judge the results below.`;
+  });
+  const tryIt = (c, v) => working(`Trying test ${c.id}. This isn't counted…`, async () => { const r = await runTest(c, v, null); ui.msg = `Trial of test ${c.id}: ${r.result.type}. It isn't counted. See it in Behind the scenes.`; });
+  const shuffled = (list, salt) => list.slice().sort((a, b) => { const k = (r) => { let x = 7; for (const ch of r.id + salt) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return x; }; return k(a) - k(b); });
+  function csv() {
+    const q = (x) => '"' + String(x ?? "").replace(/"/g, '""').replace(/^[=+@-]/, "'$&") + '"';
+    const head = ["run", "time", "official", "version", "set", "build", "test", "name", "pass rule", "result type", "output", "code score", "my judgment", "my answers", "my notes", "times judged", "verdict", "closeness to input voice 1-5", "percent my words", "changes", "largest change (words)", "model answered", "comparable"];
+    return [head, ...testRuns().map((r) => { const c = caseOf(r), j = judged(r) || {}, m = r.measures || {}; return [r.id, new Date(r.at).toISOString(), !!r.official, r.version, r.setNumber, r.build, r.testId, c.name, c.rule, r.result.type, r.result.text, r.codeScore, j.pass, (j.answers || []).map((a) => `${a.q} ${a.yes ? "Yes" : "No"}`).join(" | "), j.notes, (r.judgments || []).length, verdict(r), r.closeness, m.percentMine, m.changes, m.largestChangeWords, answered(r).map((e) => e.data.modelAnswered).join("; "), comparable(r)]; })].map((r) => r.map(q).join(",")).join("\r\n");
+  }
+  function screenTests() {
+    const vs = Object.keys(C.VERSIONS), v = vs.includes(ui.ver) ? ui.ver : vs[vs.length - 1], sets = setsOf(v), set = sets.find((x) => x.id === ui.set) || sets[sets.length - 1], open = sets.find(unfinished);
+    const frozen = FROZEN[v] === BUILD, mine = testRuns().filter((r) => r.official);
+    const todo = shuffled(mine.filter((r) => verdict(r) === "to judge"), "judge"), disputes = mine.filter((r) => r.codeScore === false && !judged(r) && verdict(r) === "fail"), done = mine.filter((r) => judged(r));
+    const cur = ui.judge && items.get("run-" + ui.judge);
+    return [h("h2", {}, "Tests"), h("p", {}, `Ten saved tests; ${total(v)} runs in a full ${LABEL[v]} set. All test material is made up. Runs use your Claude usage. Every official run is kept and shown.`),
+      vs.length > 1 ? h("div", { class: "row" }, vs.map((x) => btn(LABEL[x], () => { ui.ver = x; ui.set = null; draw(); }, null, { "aria-pressed": String(x === v) }))) : null,
+      !frozen ? h("div", { class: "note" }, h("p", {}, `Official runs start after the ${LABEL[v]} is frozen. Until then you can try a test, but it won't count.`)) : null,
+      h("div", { class: "row" }, open ? btn(`Continue official set ${open.n}`, () => official(v), "main", { disabled: !frozen || !!busy || !sample }) : sets.length ? twoStep("Start another official set", `Press again to start set ${sets.length + 1}`, () => { if (frozen) official(v); }) : btn("Start official set", () => official(v), "main", { disabled: !frozen || !!busy || !sample }),
+        btn("Export results (CSV)", () => saveFile("apply-test-results.csv", csv())), btn("Export full logs", () => saveFile("apply-test-logs.json", JSON.stringify({ sets: all("set"), runs: testRuns() }, null, 1)))),
+      sets.length > 1 ? h("div", { class: "row" }, sets.map((x) => btn(`Set ${x.n}`, () => { ui.set = x.id; draw(); }, null, { "aria-pressed": String(x === set) }))) : null,
+      h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["Test", "Passes if", set ? `${LABEL[v]} set ${set.n}` : "Official runs", ""].map((x) => h("th", {}, x)))), h("tbody", {}, T.cases.map((c) => {
+        const rs = set ? counted(set, c) : [], skipped = set ? inSet(set, c).length - rs.length : 0, k = (f) => rs.filter((r) => f(verdict(r))).length, w = T.runsFor(c, v), left = k((x) => x === "to judge");
+        const says = !rs.length ? "None" : left ? `${left} to judge` : rs.length < w ? `${k(passed)} of ${rs.length} pass; ${w - rs.length} to run` : k(passed) === w ? `Pass (${w} of ${w})` : `Fail (${k(passed)} of ${w} pass)`;
+        return h("tr", {}, h("td", {}, h("strong", {}, `${c.id}. ${c.name}`), h("br"), h("span", { class: "soft" }, c.type)), h("td", {}, c.rule), h("td", {}, says, h("br"), h("span", { class: "soft" }, `${w} run${w > 1 ? "s" : ""}${skipped ? `; ${skipped} not counted` : ""}`)), h("td", {}, btn("Try it (not counted)", () => tryIt(c, v), "quiet", { disabled: !!busy || !sample })));
+      })))),
+      cur ? judge(cur) : [h("h2", { style: "margin-top:32px" }, `Judge results (${todo.length} left)`), todo.length ? judge(todo[0]) : h("p", {}, "Nothing to judge right now.")],
+      disputes.length ? h("details", {}, h("summary", {}, `Failed by code (${disputes.length}): look for wrong scores`), disputes.map((r) => h("div", { class: "row" }, h("span", { class: "grow" }, `Test ${r.testId}: ${caseOf(r).name}`), btn("Look", () => { ui.judge = r.id; draw(); })))) : null,
+      done.length ? h("details", {}, h("summary", {}, `Already judged (${done.length})`), done.map((r) => h("div", { class: "row" }, h("span", { class: "grow" }, `Test ${r.testId}: ${caseOf(r).name}. ${verdict(r)}`), btn("Change", () => { ui.judge = r.id; draw(); })))) : null,
+      closeness(mine),
+      h("details", {}, h("summary", {}, "See the test inputs and judging questions"), T.cases.map((c) => h("div", {}, h("h3", {}, `${c.id}. ${c.name}`), h("ul", {}, T.questionsFor(c, { type: c.kind === "assemble" ? "draft" : "question" }).map((x) => h("li", {}, x))), h("pre", {}, JSON.stringify({ section: c.section, documents: c.docs.map((d) => ({ name: d.name, date: d.date, text: d.text })) }, null, 2)))))];
+  }
+  const inputOf = (c) => c.kind === "template" ? `${c.section.instructions}\n\n${c.section.qa.map((x) => `Q: ${x.q}\nA: ${x.a}`).join("\n\n")}` : c.kind === "question" ? `${c.section.title}: ${c.section.instructions}\n\n${c.section.qa.map((x) => `Q: ${x.q}\nA: ${x.a}`).join("\n\n")}`.trim() : C.sourceText(C.sourceParts(c.section));
+  function judge(run) {
+    const c = caseOf(run), r = run.result, dispute = run.codeScore === false, qs = T.questionsFor(c, r), kept = (ui.answers[run.id] = ui.answers[run.id] || { ans: qs.map(() => null), notes: "" }), ans = kept.ans, warn = h("p", { class: "bad", role: "status" });
+    const key = "q" + run.id, found = (run.events.find((e) => e.step === "search") || { data: {} }).data.passages;
+    const save = () => {
+      if (ans.includes(null)) { warn.textContent = "Answer every question first."; return; }
+      if (dispute && ans.every((x) => x) && !kept.notes.trim()) { warn.textContent = "Write why the code score is wrong."; return; }
+      run.judgments = [...(run.judgments || []), { at: Date.now(), pass: ans.every((x) => x), answers: qs.map((q, i) => ({ q, yes: ans[i] })), notes: kept.notes, overCode: dispute }];
+      delete ui.answers[run.id]; put("run-" + run.id, run); ui.judge = null; draw();
+    };
+    return h("div", {}, h("p", {}, h("strong", {}, `Test ${c.id}: ${c.name}`), h("br"), `Passes if: ${c.rule}`), h("p", { class: "soft" }, dispute ? "Code failed this. Both its score and yours are kept." : "The version is hidden."),
+      h("h3", {}, "Input"), h("pre", {}, inputOf(c)), found ? h("details", {}, h("summary", {}, "Passages search found"), found.map((p) => h("pre", {}, `${p.name}${[9].includes(c.id) ? ` (${p.date})` : ""}\n${p.text}`))) : null,
+      h("h3", {}, `Result (${r.type})`), r.type === "draft" ? h("div", { class: "sheet page" }, r.segs.map((g) => (g.eq ? g.text : [g.del && h("del", {}, g.del), g.ins && h("ins", {}, g.ins)]))) : h("div", { class: "sheet page" }, r.text),
+      (r.badQuotes || []).length ? h("p", { class: "bad" }, "Quotations not found: “" + r.badQuotes.join("”; “") + "”") : null,
+      r.checks ? checkList(r.checks) : null, r.type === "template" ? h("p", { class: "soft" }, `Terms it says it reused: ${r.terms.join(", ") || "none"}. Code problems: ${r.problems.join(" ") || "none"}.`) : null,
+      h("h3", {}, "My answers"), qs.map((q, i) => h("div", { class: "row", role: "radiogroup", "aria-label": q }, h("span", { class: "grow" }, q), ["Yes", "No"].map((a) => h("label", { class: "check" }, h("input", { type: "radio", name: key + i, "aria-label": `${a}: ${q}`, checked: ans[i] === (a === "Yes"), onchange: () => { ans[i] = a === "Yes"; } }), a)))),
+      field("Notes", kept.notes, (x) => (kept.notes = x), { area: true, rows: 2 }), warn, h("div", { class: "row" }, btn("Save my answers", save, "main"), ui.judge ? btn("Cancel", () => { ui.judge = null; draw(); }) : null));
+  }
+  // Writing is rated only when two versions exist, mixed together, so the version isn't known.
+  function closeness(mine) {
+    const head = h("h2", { style: "margin-top:32px" }, "Rate the writing"), ready = ["baseline", "exp1"].every((v) => setsOf(v).some((s) => !unfinished(s)));
+    if (!ready) return [head, h("p", { class: "soft" }, "This opens after Baseline and Experiment 1 each have a finished set. Their drafts are mixed so you can't tell which is which.")];
+    const list = shuffled(mine.filter((r) => r.result.type === "draft" && ["baseline", "exp1"].includes(r.version) && comparable(r) && !r.closeness), "writing");
+    if (!list.length) return [head, h("p", {}, "All drafts are rated.")];
+    const r = list[0];
+    return [head, h("p", { class: "soft" }, `${list.length} left. Changes and checks are hidden here.`), h("h3", {}, "Input"), h("pre", {}, inputOf(caseOf(r))), h("h3", {}, "Draft"), h("div", { class: "sheet page" }, r.result.text),
+      h("p", {}, "How close is the draft to the input's voice? 1 is not close; 5 is very close."), h("div", { class: "row" }, [1, 2, 3, 4, 5].map((n) => btn(String(n), () => { r.closeness = n; put("run-" + r.id, r); draw(); })))];
+  }
+  function screenLogs() {
+    const r = ui.run && items.get("run-" + ui.run);
+    if (r) return [btn("All runs", () => { ui.run = null; draw(); }, "quiet"), h("h2", {}, r.where || r.kind), h("p", { class: "soft" }, `${when(r.at)}. Version: ${r.version}. Build: ${r.build}. Result: ${r.result.type}.`),
+      r.events.map((e, i) => h("details", { open: e.step !== "prompt" }, h("summary", {}, h("strong", {}, `${i + 1}. ${e.step}`), ` at ${new Date(e.at).toLocaleTimeString()}`), h("pre", {}, e.step === "prompt" ? e.data.prompt : e.step === "answer" ? `${e.data.text}\n\nModel: ${e.data.modelAnswered}; ${e.data.seconds} s` : JSON.stringify(e.data, null, 2)))),
+      h("h3", {}, "Result"), h("pre", {}, r.result.text || ""), h("div", { class: "row" }, btn("Export this run", () => saveFile(`apply-run-${r.id}.json`, JSON.stringify(r, null, 1))))];
+    return [h("h2", {}, "Behind the scenes"), h("p", {}, "Every step Apply took. Claude's hosting may add instructions that can't be seen here."),
+      h("div", { class: "list" }, runs().length ? runs().map((x) => h("div", { class: "row" }, h("span", { class: "grow" }, h("strong", {}, x.where || x.kind), h("br"), h("span", { class: "soft" }, `${when(x.at)}, ${x.version}, ${x.result.type}, ${x.events.length} steps`)), btn("Open", () => { ui.run = x.id; draw(); }), twoStep("Delete", "Press again to delete", () => { drop("run-" + x.id); draw(); }, "quiet"))) : h("p", {}, "No runs yet."))];
+  }
+  function screenBackup() {
+    const file = h("input", { type: "file", accept: ".json", onchange: async () => { try { ui.restore = readBackup(await file.files[0].text()); ui.msg = ""; } catch (e) { ui.restore = null; ui.msg = "That file couldn't be loaded. " + (e.message || ""); } draw(); } });
+    return [h("h2", {}, "Backup"), h("p", {}, h("strong", {}, "You are using build " + BUILD + ".")), h("p", {}, "A backup holds everything: materials, applications, Zotero list, tests, and logs. Keep it private. If Apply is open in two tabs, only the newest one saves, and the other tells you."),
+      h("div", { class: "row" }, btn("Download backup", backup, "main")), h("label", {}, "Load a backup", file),
+      ui.restore ? h("div", { class: "note" }, h("p", {}, `${ui.restore.length} saved items found. Loading replaces items that have the same ID and keeps everything else.`), h("div", { class: "row" }, twoStep("Load backup", "Press again to load", () => { ui.restore.forEach(([k, v]) => put(k, v)); ui.restore = null; ui.app = (apps()[0] || {}).id || null; ui.msg = "Backup loaded."; draw(); }, "main"), btn("Cancel", () => { ui.restore = null; draw(); }))) : null,
+      h("p", { class: "soft" }, `Model requested: ${MODEL}.`)];
+  }
+  const screens = { write: screenWrite, materials: screenMaterials, tests: screenTests, logs: screenLogs, backup: screenBackup };
+  $("build").textContent = "Build " + BUILD;
+  open();
+}

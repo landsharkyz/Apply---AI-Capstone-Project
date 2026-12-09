@@ -1,0 +1,6 @@
+Code checks on Apply 1.0 Baseline, run 2026-11-30 13:15 PST
+These check the code, not Claude's answers. Command: node core.test.cjs
+
+  test 3: 139 words, limit 99
+  sample rewrite: 25 changes before, 5 now
+53/53 code checks passed

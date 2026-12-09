@@ -1,0 +1,8 @@
+Apply 1.0 Baseline, frozen 2026-11-30 13:06 PST
+Do not edit. Only this build's official sets count as Baseline.
+
+e5cacf4676f2f9378c119debacd0f14bb3c79ea766e35e4d50bc60d410a94d55  app.js
+53125489c0dc457c0a21c189fb72f437fdf6d7af03426f3ce8d14b425c452b82  cases.js
+fe8a843ecaf2599a5866f053b138335f944fe1308631a2396ab1b5e3cd93170a  core.js
+cfb1392237066c233ebbb236e425997bc3e70fca21d44110941fcca8eabf6046  core.test.cjs
+da989c9ed11f8a49d0901ed6675f49a68f515fce6498c4655a69fdd3651c1c9a  index.html

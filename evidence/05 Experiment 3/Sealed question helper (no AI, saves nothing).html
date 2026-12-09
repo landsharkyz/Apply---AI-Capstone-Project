@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sealed question helper</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' file:; style-src 'unsafe-inline'">
+<style>body{font:17px/1.55 system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 16px;color:#191919;background:#fff}textarea{width:100%;font:inherit;padding:10px;border:1px solid #999;border-radius:6px}button{font:inherit;padding:10px 16px;margin:10px 0;border-radius:6px;border:1px solid #1f46c8;background:#1f46c8;color:#fff}label{display:block;font-weight:600;margin-top:16px}#out{border:1px solid #ccc;border-radius:6px;padding:12px 16px;margin-top:8px}small{color:#555}</style></head><body>
+<h1>Sealed question helper</h1>
+<p>This page uses no AI, has no internet access, and saves nothing. It compares words the way Apply's search does. Close the page when you finish.</p>
+<label for="q">Your question</label><textarea id="q" rows="3"></textarea>
+<label for="p">The passage it should find</label><textarea id="p" rows="6"></textarea>
+<button id="check">Check words</button><div id="out" role="status">Nothing checked yet.</div>
+<label for="sheet">Your finished questions, for a fingerprint (optional)</label><textarea id="sheet" rows="5"></textarea>
+<button id="print">Make a fingerprint</button><div><code id="fp"></code></div>
+<p><small>The fingerprint is a SHA-256 hash. It shows later that the questions didn't change, without revealing them. Copy exactly the same text, or it won't match.</small></p>
+<script src="../../app/core.js"></script>
+<script>
+const C = window.Core || window.ApplyCore || window.C, $ = (i) => document.getElementById(i);
+$("check").onclick = () => {
+  const q = $("q").value, p = $("p").value, o = $("out");
+  if (!C || !C.search) { o.textContent = "The word checker didn't load. Keep this file inside the project's folder."; return; }
+  if (!q.trim() || !p.trim()) { o.textContent = "Fill in the question and the passage."; return; }
+  const doc = [{ id: "p", name: "p", text: p }], words = [...new Set(q.match(/[\p{L}\p{N}'’-]+/gu) || [])];
+  const shared = words.filter((w) => C.search(doc, w).length > 0), usable = words.filter((w) => C.search([{ id: "x", name: "x", text: w }], w).length > 0);
+  o.textContent = `${shared.length} of ${usable.length} searchable words in the question are also in the passage${shared.length ? ": " + shared.join(", ") : ""}. ` + (shared.length === 0 ? "This is a clear different-words question." : shared.length === 1 ? "Few shared words. It can still be a different-words question." : "Several shared words. It fits the same-words group.");
+};
+$("print").onclick = async () => {
+  if (!(window.crypto && crypto.subtle)) { $("fp").textContent = "Your browser can't make one here. Skip this step, or use shasum -a 256 on the file."; return; }
+  const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode($("sheet").value)));
+  $("fp").textContent = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+};
+</script></body></html>

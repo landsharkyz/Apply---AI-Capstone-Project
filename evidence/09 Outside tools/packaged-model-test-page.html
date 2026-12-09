@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apply: packaged model test</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; color: #1b1c1e; background: #fdfcf9; }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  h2 { font-size: 18px; margin-top: 28px; }
+  p.soft { color: #5f6166; margin-top: 0; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  td, th { text-align: left; padding: 8px; border-bottom: 1px solid #e2e1dc; vertical-align: top; }
+  .ok { color: #1f6b3a; font-weight: 600; }
+  .no { color: #a3261b; font-weight: 600; }
+  .wait { color: #5f6166; }
+</style>
+</head>
+<body>
+<h1>Packaged model test</h1>
+<p class="soft">Can Apply run search by meaning with the model packaged in its own files? The model (all-MiniLM-L6-v2, 23 MB) and its engine load from this page's own files, not from outside websites. The passages below are made up, modelled on test 13.</p>
+<table><thead><tr><th>Step</th><th>Result</th><th>Detail</th></tr></thead><tbody id="rows"></tbody></table>
+<h2>Search by meaning vs. keyword search</h2>
+<p class="soft">Section: <em id="query"></em></p>
+<table><thead><tr><th>Passage</th><th>Meaning score</th><th>Shares a keyword?</th></tr></thead><tbody id="rank"></tbody></table>
+<p id="done" class="soft"></p>
+<script type="module">
+  const rows = document.getElementById("rows");
+  const row = (name) => { const tr = document.createElement("tr"); const [a, b, c] = [0, 1, 2].map(() => document.createElement("td")); a.textContent = name; b.textContent = "testing…"; b.className = "wait"; tr.append(a, b, c); rows.append(tr); return (ok, d) => { b.textContent = ok ? "works" : "failed"; b.className = ok ? "ok" : "no"; c.textContent = d; }; };
+  const msg = (e) => String((e && e.message) || e).slice(0, 200);
+  const here = (p) => new URL(p, location.href).href;
+  async function step(name, f) { const set = row(name); try { const r = await f(); set(true, r.detail); return r.value; } catch (e) { set(false, msg(e)); throw e; } }
+  const query = "The people behind the broadcasts. Describe the people whose work made the broadcasts possible and whether they were paid.";
+  const passages = [
+    "Nobody ever gave us a penny. We climbed the mast in winter because the station would have gone quiet otherwise.",
+    "The conference abstract compares sports broadcasts across three national networks and their audiences.",
+    "The studio tour shows the control room, the transmitter, and the archive of recorded programmes.",
+    "The course syllabus lists weekly readings on radio history, sound studies, and media theory.",
+    "My grandmother kept the repair logbook on the kitchen table and wrote down every fault she fixed."
+  ];
+  document.getElementById("query").textContent = query;
+  try {
+    const t0 = performance.now();
+    const T = await step("Load Transformers.js (from a CDN)", async () => { const m = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1"); return { value: m, detail: "loaded" }; });
+    await step("Read the model's settings from this page's own files", async () => { const r = await fetch(here("models/Xenova/all-MiniLM-L6-v2/config.json")); if (!r.ok) throw new Error("HTTP " + r.status); const j = await r.json(); return { detail: "HTTP " + r.status + "; " + j.model_type + ", " + j.hidden_size + " dimensions" }; });
+    const join = async (names) => { const txt = (await Promise.all(names.map(async (n) => { const r = await fetch(here("parts/" + n)); if (!r.ok) throw new Error(n + ": HTTP " + r.status); return r.text(); }))).join("").replace(/\s+/g, ""); const bin = atob(txt), gz = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) gz[k] = bin.charCodeAt(k); return new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); };
+    const [model, engine] = await step("Read the model and engine (compressed text parts) from this page's own files", async () => { const s = performance.now(); const m = await join(["model-aa.txt", "model-ab.txt"]), w = await join(["ortjsep-aa.txt"]); return { value: [m, w], detail: `model ${(m.length / 1e6).toFixed(1)} MB, engine ${(w.length / 1e6).toFixed(1)} MB, in ${((performance.now() - s) / 1000).toFixed(1)} s` }; });
+    T.env.useBrowserCache = false;
+    T.env.useCustomCache = true;
+    T.env.customCache = { match: async (key) => (String(key).endsWith("model_quantized.onnx") ? new Response(model, { headers: { "Content-Type": "application/octet-stream", "Content-Length": String(model.length) } }) : undefined), put: async () => {} };
+    T.env.backends.onnx.wasm.wasmBinary = engine.buffer;
+    T.env.allowRemoteModels = false;
+    T.env.allowLocalModels = true;
+    T.env.localModelPath = here("models/");
+    T.env.backends.onnx.wasm.wasmPaths = here("ort/");
+    T.env.backends.onnx.wasm.numThreads = 1;
+    const embed = await step("Load the model and engine (from this page's own files)", async () => { const s = performance.now(); const p = await T.pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", { dtype: "q8", device: "wasm" }); return { value: p, detail: "ready in " + ((performance.now() - s) / 1000).toFixed(1) + " s" }; });
+    const vecs = await step("Turn the section and 5 passages into meaning vectors", async () => { const s = performance.now(); const out = await embed([query, ...passages], { pooling: "mean", normalize: true }); return { value: out.tolist(), detail: "done in " + ((performance.now() - s) / 1000).toFixed(2) + " s" }; });
+    const [q, ...ps] = vecs, dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+    const words = (t) => new Set((t.toLowerCase().match(/[a-z]+/g) || []).filter((w) => w.length > 3));
+    const qw = words(query);
+    const ranked = passages.map((text, i) => ({ text, score: dot(q, ps[i]), shared: [...words(text)].filter((w) => qw.has(w)) })).sort((a, b) => b.score - a.score);
+    const rank = document.getElementById("rank");
+    ranked.forEach((r) => { const tr = document.createElement("tr"); [r.text, r.score.toFixed(3), r.shared.length ? "yes: " + r.shared.join(", ") : "no"].forEach((v) => { const td = document.createElement("td"); td.textContent = v; tr.append(td); }); rank.append(tr); });
+    const pos = ranked.findIndex((r) => r.text.startsWith("Nobody")) + 1;
+    document.getElementById("done").textContent = `"Nobody ever gave us a penny" ranks ${pos} of 5 by meaning. Total time ${((performance.now() - t0) / 1000).toFixed(1)} s. Finished ${new Date().toLocaleString()}.`;
+  } catch (e) {
+    document.getElementById("done").textContent = "Stopped at the failed step. Finished " + new Date().toLocaleString() + ".";
+  }
+</script>
+</body>
+</html>

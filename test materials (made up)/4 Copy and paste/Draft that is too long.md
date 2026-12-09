@@ -1,0 +1,7 @@
+# A draft that is too long
+
+Paste this into **My draft** in Section 2 (Method), where the limit is 200 words, and press **Suggest changes**.
+
+> My method is comparative listening. I play recordings from three coastal stations, at Garrow Point, Little Sele, and Harrick Sands, beside the repair logs that volunteers kept at each one. I do not use the logs to explain the recordings, and I do not use the recordings to illustrate the logs. When a log says that a night was quiet and the recording carries a hum under the voice, I keep both, because the disagreement is the evidence. The infrastructural voice of the forecast seems to speak from nowhere, and earlier accounts have treated it as a form (Lindqvist 2021) or as the remains of an obsolete machine (Okafor 2019). I follow Marchetti (2022) in asking who kept it speaking. The logs may not answer that question completely, since many entries are unsigned, but they show that repair was continuous with broadcasting rather than a pause in it. Volunteers learned to hear faults inside the forecast while it was on the air. I read this skill as a kind of criticism that had consequences for a boat at sea. The dead media archive, which I once took to be the method of the project, is now one case, in chapter two. Interviews with the last volunteers, two of which I have recorded, let me test what I hear against what they remember hearing, and I treat those memories as evidence to be compared, not as corrections.
+
+**Marchetti (2022) is missing from the Zotero list on purpose.** Apply should flag it.

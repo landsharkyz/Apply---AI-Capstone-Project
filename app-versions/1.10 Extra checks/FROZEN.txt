@@ -1,0 +1,14 @@
+Build 1.10 Extra checks, frozen December 1, 2026 (published as artifact version 1796185798-d68d).
+
+Added after testing, after my own use. Not part of any experiment and not officially tested; rehearsed with fake answers only.
+
+1. Extra warnings during review (code only, shown as "look closely" reasons; Approve all leaves these changes for me):
+   - "Part of a new sentence that doesn't reword any of yours": under 40% of its word pairs appear in any one sentence of my text (catches test 12's added claim and claims-list copies like Trace A).
+   - "May add something that isn't in your text": at least half its content words are not in my text (or, for an AI draft, in the passages it was given).
+   - "Makes a firmer claim": new show/demonstrate/establish/confirm/reveal.
+   - "Copies words from a writing sample": a 4-word run from a sample that isn't in my text (test 4's leak).
+2. Ideas check (optional per application, off by default): one more request lists the ideas in my text and whether the suggestions keep each; code drops any quote not found in my text and links missing ideas to the change that removes them.
+3. Wider search (optional per application, off by default): for interview questions, Claude chooses up to 4 passages from all passages (30 or fewer) or from the best 30 keyword matches with simple stemming. One more request per question. Falls back to keyword search if the reply can't be read.
+
+Unchanged: the Baseline and Experiments 1-3 paths. 72/72 original code checks; 14/14 added checks (core.extra.test.cjs); all 48 logged runs replay identically; fingerprints match; PRINT line identical.
+Measured on 152 logged changes: the new warnings named a reason on 10, all already marked "look closely", so Approve all would have behaved the same on those runs.

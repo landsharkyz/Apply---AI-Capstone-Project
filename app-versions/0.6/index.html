@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apply</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&display=swap">
+<style>
+/* VOICE: a calm, exact copy editor who never grabs the pen.
+   IDEA: the marked manuscript. Suggestions are in blue pencil; your words are in ink.
+   PICTURE: the page being written, large and central.
+   COLOUR: white paper, ink, one blue-pencil band; red only for what is cut or wrong.
+   TYPE: Literata for the manuscript, Instrument Sans for controls. One column of work, one of section rules. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14161c);--ink:light-dark(#191919,#ecebe7);--soft:light-dark(#5b5d66,#a5a8b3);--line:light-dark(#d5d8e0,#343946);--panel:light-dark(#f2f4f9,#1c202a);--blue:light-dark(#1f46c8,#8fa8ff);--band:light-dark(#1f46c8,#1b2f7d);--red:light-dark(#b3261e,#ff8d82);--ok:light-dark(#20603a,#82cf9f);--mark:light-dark(#e3eaff,#26356e);--cut:light-dark(#fde7e4,#4b2320)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#fff;padding:18px max(4vw,16px) 0}
+.top{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;justify-content:space-between;max-width:1240px;margin:auto}
+h1{font:600 34px/1.05 Literata,Georgia,serif;margin:0}
+.top p{margin:0;font-size:15px}
+#save{font-size:14px;white-space:nowrap}
+nav{display:flex;flex-wrap:wrap;gap:2px;max-width:1240px;margin:12px auto 0}
+nav button{background:none;color:#fff;border:0;border-radius:6px 6px 0 0;padding:10px 16px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+main{max-width:1240px;margin:auto;padding:24px max(4vw,16px) 80px}
+#banner{max-width:1240px;margin:auto}#banner>div{margin:16px max(4vw,16px) 0}
+h2{font:600 24px/1.2 Literata,Georgia,serif;margin:0 0 12px;text-wrap:balance}
+h3{font-size:16px;font-weight:600;margin:20px 0 8px}
+p{max-width:70ch;margin:0 0 12px}
+.soft{color:var(--soft);font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.grow{flex:1 1 200px}
+.desk{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:32px;align-items:start}
+.side{background:var(--panel);padding:18px;border-radius:10px}
+label{display:block;font-size:14px;font-weight:500;margin:10px 0 0}
+label>input,label>textarea,label>select{margin-top:4px;font-weight:400}
+label.check{display:flex;gap:8px;align-items:flex-start;font-size:15px;font-weight:400;margin:6px 0}
+label.check input{width:20px;height:20px;min-height:0;flex:none;margin:2px 0 0}
+input,textarea,select,button{font:inherit;font-size:16px;color:inherit}
+input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 11px;min-height:44px}
+textarea{resize:vertical;line-height:1.55}
+textarea.page,.page{font:400 18px/1.65 Literata,Georgia,serif}
+textarea.page{min-height:280px;padding:20px 22px}
+button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:8px 14px;cursor:pointer}
+button.main{background:var(--band);border-color:var(--band);color:#fff;font-weight:600}
+button.quiet{border-color:transparent;background:none;color:var(--blue)}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true]{background:var(--mark);border-color:var(--blue);font-weight:600}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+header :focus-visible{outline-color:#fff}
+.note{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:12px 16px;margin:12px 0}
+.note.warn{background:var(--cut);border-color:transparent}
+.note p:last-child{margin:0}
+.sheet{border:1px solid var(--line);border-radius:8px;padding:22px 24px;white-space:pre-wrap;overflow-wrap:anywhere}
+.sheet .change{min-height:0;padding:0 5px;margin:0 2px;border-radius:4px;display:inline;font:inherit;text-align:start;white-space:pre-wrap;border:1px dashed var(--blue);background:var(--mark)}
+.sheet .change[data-s=yes]{border-style:solid}.sheet .change[data-s=no]{border-style:solid;border-color:var(--line);background:none}
+.sheet .change[data-risk]{border:2px solid var(--red)}
+.pop{display:inline-block;vertical-align:top;max-width:100%;white-space:normal;font:15px/1.4 "Instrument Sans",system-ui,sans-serif;background:var(--panel);border:1px solid var(--blue);border-radius:8px;padding:6px 10px;margin:4px}
+.pop .row{margin:4px 0}ol.page{padding-left:1.4em}ol.page li{margin:6px 0}
+.sheet .change.sel{outline:3px solid var(--blue)}
+del{color:var(--red)}ins{color:var(--blue);text-decoration:underline}
+.ok{color:var(--ok)}.bad{color:var(--red)}
+ul.checks{list-style:none;padding:0;margin:8px 0}ul.checks li{padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.list{border-top:1px solid var(--line)}.list>*{border-bottom:1px solid var(--line);padding:12px 0}
+.line{font:400 18px/2.6 Literata,Georgia,serif}
+.line input{display:inline-block;width:min(260px,100%);font:inherit;line-height:1.4;border:0;border-bottom:2px solid var(--blue);border-radius:0;padding:2px 6px;min-height:40px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel);padding:12px;border-radius:6px;font-size:14px;margin:6px 0;max-height:420px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:start;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.scroll{overflow-x:auto}summary{cursor:pointer;padding:8px 0}
+@media(max-width:900px){.desk{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}nav button{padding:10px 11px}textarea.page{padding:14px}.sheet{padding:14px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Apply</h1><p>The AI asks, you write, the AI checks.</p><span><span id="build"></span> · <span id="save" role="status">Opening…</span></span></div>
+  <nav role="tablist" id="tabs"></nav>
+</header>
+<div id="banner"></div>
+<main id="main"><p>Opening your work…</p></main>
+<script src="core.js"></script>
+<script src="cases.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

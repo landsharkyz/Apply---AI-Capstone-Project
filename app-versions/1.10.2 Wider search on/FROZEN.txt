@@ -1,0 +1,7 @@
+Build 1.10.2 Wider search on, frozen December 1, 2026 (published as artifact version 1796188928-3de5).
+
+My decision after the wider search check (evidence/10, apply-wider-search-check-counts.md): wider search is now ON by default for interview questions in everyday writing.
+- Code change only in app.js: the Interview setting reads "on unless turned off" (a.wideSearch !== false), and its label says so. An application where I had turned it off stays off. Off is exactly the Baseline's keyword search.
+- The Tests screen is unchanged: the Baseline, Experiments 1-3, and the wider search check still run their own versions.
+
+Unchanged: core.js identical to 1.10 and 1.10.1. 72/72 original checks, 14/14 added checks, all 48 logged runs replay identically, fingerprints match.

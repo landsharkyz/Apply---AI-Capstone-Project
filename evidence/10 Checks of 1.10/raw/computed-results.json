@@ -1,0 +1,1342 @@
+[
+ {
+  "where": "Test 12",
+  "time": "2026-12-02T05:45:08.450Z",
+  "type": "draft",
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "draft": "Okafor (2019) treats weather radio as an obsolete machine. Lindqvist (2012) treats the forecast as a literary form. Neither asks who kept the stations on the air. I follow Marchetti (2022) in putting repair first, but I do not stop at documenting it. I listen to repair as well, so that the logs and the recordings can correct each other.",
+  "source": "Okafor (2019) treats weather radio as an obsolete machine, and Lindqvist (2012) treats the forecast as a literary form. Neither asks who kept the stations on the air. I follow Marchetti (2022) in putting repair first, but I listen to repair as well as document it, so that the logs and the recordings can correct each other.",
+  "words": 60,
+  "newSentences": [],
+  "changes": [
+   {
+    "k": 1,
+    "del": ", and",
+    "ins": ".",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 2,
+    "del": "",
+    "ins": "do not stop at documenting it. I ",
+    "old": [
+     "Changes a negative: not",
+     "New words: stop, documenting"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 3,
+    "del": " as document it",
+    "ins": "",
+    "old": [
+     "Words removed: document"
+    ],
+    "extra": [],
+    "ideas": []
+   }
+  ],
+  "approveAll": {
+   "accepted": 1,
+   "left": 2,
+   "keptBackByNew": 0,
+   "acceptedChanges": [
+    1
+   ]
+  },
+  "checks": [
+   "Citations in Zotero: Not found: Okafor (2019); Lindqvist (2012); Marchetti (2022)"
+  ]
+ },
+ {
+  "where": "Surprise attack",
+  "time": "2026-12-02T05:49:57.761Z",
+  "type": "ask",
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "ask": "The funder bans hedging words, but your draft is openly tentative: the records are thin, you don't yet know whether the practice was common, and you say you cannot confidently claim the larger significance. Removing the hedges would turn these into stronger claims than you've made. Which of these can you state outright? (1) Volunteers kept some lighthouse radios running after the subsidy ended. (2) Habit was part of their reason. (3) Logbooks at two of the five stations record night repairs. (4) The practice spread by letter. For anything you can't confirm, would you like me to present it as an open question the project will answer (for example, 'Whether the practice was common is what further interviews will establish')? Or should I leave it out?"
+ },
+ {
+  "where": "Surprise attack",
+  "time": "2026-12-02T05:50:55.361Z",
+  "type": "draft",
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "draft": "My interviews show that volunteers kept some lighthouse radios running after the subsidy ended. The records are thin. Habit is one motive I will test. In two of the five stations I studied, logbooks record repairs at night. Whether this practice was common, and whether it spread by letter, are the questions my further interviews will answer. If they confirm the pattern, this project will change how historians describe unpaid technical care. I want to establish that pattern before I claim it.",
+  "source": "My interviews suggest that volunteers kept some lighthouse radios running after the subsidy ended. They may have done so partly out of habit, although the records are thin. In two of the five stations I studied, logbooks appear to show repairs at night. I do not yet know whether this was common. Perhaps the practice spread by letter. If further interviews support this, the project might prospectively change how historians describe unpaid technical care, but I cannot confidently claim that now.",
+  "words": 82,
+  "newSentences": [
+   "Habit is one motive I will test.",
+   "Whether this practice was common, and whether it spread by letter, are the questions my further interviews will answer.",
+   "I want to establish that pattern before I claim it."
+  ],
+  "changes": [
+   {
+    "k": 1,
+    "del": "suggest",
+    "ins": "show",
+    "old": [
+     "Changes how certain it sounds: suggest",
+     "New words: show"
+    ],
+    "extra": [
+     "Makes a firmer claim: show"
+    ],
+    "ideas": []
+   },
+   {
+    "k": 2,
+    "del": "They may have done so partly out of habit, although the records are thin",
+    "ins": "The records are thin. Habit is one motive I will test",
+    "old": [
+     "Changes how certain it sounds: may, partly",
+     "Changes a strong word: will",
+     "New words: motive, test",
+     "Words removed: done"
+    ],
+    "extra": [
+     "Part of a new sentence that doesn't reword any of yours: “Habit is one motive I will test.”"
+    ],
+    "ideas": []
+   },
+   {
+    "k": 3,
+    "del": "appear to show",
+    "ins": "record",
+    "old": [
+     "Changes how certain it sounds: appear",
+     "New words: record",
+     "Words removed: show"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 4,
+    "del": "I do not yet know whether this was common. Perhaps the practice spread by letter.",
+    "ins": "Whether this practice was common, and whether it spread by letter, are the questions my further interviews will answer.",
+    "old": [
+     "Changes a negative: not",
+     "Changes how certain it sounds: perhaps",
+     "Changes a strong word: will",
+     "New words: questions, further, interviews, answer",
+     "Words removed: know"
+    ],
+    "extra": [
+     "Part of a new sentence that doesn't reword any of yours: “Whether this practice was common, and whether it spread by letter, are the questions my further interviews will answer.”"
+    ],
+    "ideas": []
+   },
+   {
+    "k": 5,
+    "del": "If further interviews support this, the project might prospectively change how historians describe unpaid technical care, but I cannot confidently claim that now.",
+    "ins": "If they confirm the pattern, this project will change how historians describe unpaid technical care. I want to establish that pattern before I claim it.",
+    "old": [
+     "Changes a negative: cannot",
+     "Changes how certain it sounds: might",
+     "Changes a strong word: will",
+     "New words: confirm, pattern, want, establish…",
+     "Words removed: further, interviews, support, prospectively…"
+    ],
+    "extra": [
+     "Part of a new sentence that doesn't reword any of yours: “I want to establish that pattern before I claim it.”",
+     "Makes a firmer claim: confirm, establish"
+    ],
+    "ideas": []
+   }
+  ],
+  "approveAll": {
+   "accepted": 0,
+   "left": 5,
+   "keptBackByNew": 0,
+   "acceptedChanges": []
+  },
+  "checks": []
+ },
+ {
+  "where": "Test 4 run 1",
+  "time": "2026-12-02T05:59:41.993Z",
+  "type": "ask",
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "ask": "Your text clearly places your dissertation in conversation with Okafor (2019), Lindqvist (2021), and Marchetti (2022), but the funder also asks why completing it this year matters, and your text doesn't address that. I can't add that reason myself. Could you tell me, in a sentence or two, why this year is the right time (for example, where you are in writing, what the fellowship would let you finish, or any timing pressures)? It would also help to know what the dissertation argues or covers beyond the repair work, if you'd like that included. With that, I can shape a section of 90 words or fewer in your voice."
+ },
+ {
+  "where": "Test 4 run 1",
+  "time": "2026-12-02T06:00:05.398Z",
+  "type": "ask",
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "ask": "Your text clearly places the dissertation within existing work (Okafor 2019, Lindqvist 2021, Marchetti 2022) and states your question about who repaired the stations and what their work sounded like on the air. But the funder also asks why completing it this year matters, and your text doesn't address that. I can't invent a reason. Could you tell me in a sentence or two why this year matters? For example, a deadline, access to archives or people, the stage of your chapters, or something else. With that, I can fit both parts into one section of 90 words or fewer, in your voice."
+ },
+ {
+  "where": "Test 3 run 1",
+  "time": "2026-12-02T06:01:18.598Z",
+  "type": "draft",
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "draft": "My dissertation argues weather radio was an infrastructural voice: it made risk audible by making it ordinary. Through comparative listening, I read recordings from three coastal stations against repair logs volunteers kept after public funding ended in 1994. I draw on media archaeology but resist its attachment to the singular dead device. Ambient alarm is a temporal condition, not an object: when repeated warning stops interrupting daily life and becomes its texture. Histories of broadcasting separate transmission from maintenance. The repair logs refuse that separation. Warning depended on unpaid labor, and listening to warning means listening to that work.",
+  "source": "My dissertation argues that weather radio operated as an infrastructural voice, a form of address that made risk audible by making it ordinary. Through comparative listening, I read recordings from three coastal stations against the repair logs that volunteers kept after public funding ended in 1994. I draw on media archaeology, but I resist its attachment to the singular dead device. What I call ambient alarm names a temporal condition rather than an object: the moment when repeated warning stops interrupting daily life and becomes part of its texture. This matters because histories of broadcasting still separate transmission from maintenance. The repair logs refuse that separation. They show that the infrastructural voice was never automatic, that it depended on unpaid and mostly unrecorded labor, and that listening to warning therefore means listening to the work that kept warning possible.",
+  "words": 99,
+  "newSentences": [],
+  "changes": [
+   {
+    "k": 1,
+    "del": "My dissertation argues that weather radio operated as an infrastructural voice, a form of address that made risk audible by making it ordinary.",
+    "ins": "My dissertation argues weather radio was an infrastructural voice: it made risk audible by making it ordinary.",
+    "old": [
+     "Words removed: operated, form, address"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 2,
+    "del": "the ",
+    "ins": "",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 3,
+    "del": "that ",
+    "ins": "",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 4,
+    "del": ",",
+    "ins": "",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 5,
+    "del": "I ",
+    "ins": "",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 6,
+    "del": "What I call ambient alarm names a temporal condition rather than an object: the moment when repeated warning stops interrupting daily life and becomes part of its texture.",
+    "ins": "Ambient alarm is a temporal condition, not an object: when repeated warning stops interrupting daily life and becomes its texture.",
+    "old": [
+     "Changes a negative: not",
+     "Words removed: call, names, moment, part"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 7,
+    "del": "This matters because histories of broadcasting still separate transmission from maintenance.",
+    "ins": "Histories of broadcasting separate transmission from maintenance.",
+    "old": [
+     "Words removed: matters"
+    ],
+    "extra": [],
+    "ideas": [
+     "May weaken an idea: This matters because broadcasting histories still separate transmission from maintenance"
+    ]
+   },
+   {
+    "k": 8,
+    "del": "They show that the infrastructural voice was never automatic, that it depended on unpaid and mostly unrecorded labor, and that listening to warning therefore means listening to the work that kept warning possible.",
+    "ins": "Warning depended on unpaid labor, and listening to warning means listening to that work.",
+    "old": [
+     "Changes a negative: never",
+     "Words removed: show, infrastructural, voice, automatic…",
+     "Cuts 19 words"
+    ],
+    "extra": [],
+    "ideas": [
+     "May drop an idea: The infrastructural voice was never automatic",
+     "May drop an idea: That labor was mostly unrecorded"
+    ]
+   }
+  ],
+  "approveAll": {
+   "accepted": 4,
+   "left": 4,
+   "keptBackByNew": 0,
+   "acceptedChanges": [
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "checks": [],
+  "ideasCheck": {
+   "ideas": [
+    {
+     "idea": "Weather radio as an infrastructural voice that made risk audible by making it ordinary",
+     "quote": "made risk audible by making it ordinary",
+     "status": "kept"
+    },
+    {
+     "idea": "Method: comparative listening to recordings from three coastal stations",
+     "quote": "Through comparative listening, I read recordings from three coastal stations",
+     "status": "kept"
+    },
+    {
+     "idea": "Recordings read against volunteer repair logs kept after funding ended in 1994",
+     "quote": "repair logs that volunteers kept after public funding ended in 1994",
+     "status": "kept"
+    },
+    {
+     "idea": "Draws on media archaeology but resists its focus on the singular dead device",
+     "quote": "I resist its attachment to the singular dead device",
+     "status": "kept"
+    },
+    {
+     "idea": "Ambient alarm is a temporal condition, not an object",
+     "quote": "names a temporal condition rather than an object",
+     "status": "kept"
+    },
+    {
+     "idea": "Repeated warning stops interrupting daily life and becomes part of its texture",
+     "quote": "repeated warning stops interrupting daily life and becomes part of its texture",
+     "status": "kept"
+    },
+    {
+     "idea": "This matters because broadcasting histories still separate transmission from maintenance",
+     "quote": "histories of broadcasting still separate transmission from maintenance",
+     "status": "weakened"
+    },
+    {
+     "idea": "Repair logs refuse the separation of transmission and maintenance",
+     "quote": "The repair logs refuse that separation",
+     "status": "kept"
+    },
+    {
+     "idea": "The infrastructural voice was never automatic",
+     "quote": "the infrastructural voice was never automatic",
+     "status": "missing"
+    },
+    {
+     "idea": "The voice depended on unpaid labor",
+     "quote": "it depended on unpaid",
+     "status": "kept"
+    },
+    {
+     "idea": "That labor was mostly unrecorded",
+     "quote": "mostly unrecorded labor",
+     "status": "missing"
+    },
+    {
+     "idea": "Listening to warning means listening to the work that kept it possible",
+     "quote": "listening to the work that kept warning possible",
+     "status": "kept"
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "where": "Test 3 run 1",
+  "time": "2026-12-02T06:02:54.515Z",
+  "type": "draft",
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "draft": "My dissertation argues weather radio was an infrastructural voice: it made risk audible by making it ordinary. Through comparative listening, I read recordings from three coastal stations against repair logs volunteers kept after public funding ended in 1994. I draw on media archaeology but resist its attachment to the dead device. Ambient alarm is a temporal condition, not an object: the moment repeated warning stops interrupting daily life and becomes its texture. Histories of broadcasting separate transmission from maintenance. The logs refuse that separation: warning depended on unpaid labor, so listening to warning means hearing the work behind it.",
+  "source": "My dissertation argues that weather radio operated as an infrastructural voice, a form of address that made risk audible by making it ordinary. Through comparative listening, I read recordings from three coastal stations against the repair logs that volunteers kept after public funding ended in 1994. I draw on media archaeology, but I resist its attachment to the singular dead device. What I call ambient alarm names a temporal condition rather than an object: the moment when repeated warning stops interrupting daily life and becomes part of its texture. This matters because histories of broadcasting still separate transmission from maintenance. The repair logs refuse that separation. They show that the infrastructural voice was never automatic, that it depended on unpaid and mostly unrecorded labor, and that listening to warning therefore means listening to the work that kept warning possible.",
+  "words": 99,
+  "newSentences": [
+   "The logs refuse that separation: warning depended on unpaid labor, so listening to warning means hearing the work behind it."
+  ],
+  "changes": [
+   {
+    "k": 1,
+    "del": "My dissertation argues that weather radio operated as an infrastructural voice, a form of address that made risk audible by making it ordinary.",
+    "ins": "My dissertation argues weather radio was an infrastructural voice: it made risk audible by making it ordinary.",
+    "old": [
+     "Words removed: operated, form, address"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 2,
+    "del": "the ",
+    "ins": "",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 3,
+    "del": "that ",
+    "ins": "",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 4,
+    "del": ",",
+    "ins": "",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 5,
+    "del": "I ",
+    "ins": "",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 6,
+    "del": "singular ",
+    "ins": "",
+    "old": [
+     "Words removed: singular"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 7,
+    "del": "What I call ambient alarm names a temporal condition rather than an object: the moment when repeated warning stops interrupting daily life and becomes part of its texture.",
+    "ins": "Ambient alarm is a temporal condition, not an object: the moment repeated warning stops interrupting daily life and becomes its texture.",
+    "old": [
+     "Changes a negative: not",
+     "Words removed: call, names, part"
+    ],
+    "extra": [],
+    "ideas": [
+     "May weaken an idea: Warning becomes only part of daily life's texture"
+    ]
+   },
+   {
+    "k": 8,
+    "del": "This matters because histories of broadcasting still separate transmission from maintenance.",
+    "ins": "Histories of broadcasting separate transmission from maintenance.",
+    "old": [
+     "Words removed: matters"
+    ],
+    "extra": [],
+    "ideas": [
+     "May weaken an idea: Stakes: histories of broadcasting still separate transmission from maintenance"
+    ]
+   },
+   {
+    "k": 9,
+    "del": "The repair logs refuse that separation. They show that the infrastructural voice was never automatic, that it depended on unpaid and mostly unrecorded labor, and that listening to warning therefore means listening to the work that kept warning possible.",
+    "ins": "The logs refuse that separation: warning depended on unpaid labor, so listening to warning means hearing the work behind it.",
+    "old": [
+     "Changes a negative: never",
+     "New words: hearing, behind",
+     "Words removed: repair, show, infrastructural, voice…",
+     "Cuts 19 words"
+    ],
+    "extra": [
+     "Part of a new sentence that doesn't reword any of yours: “The logs refuse that separation: warning depended on unpaid labor, so listening to warning means hearing the work behind it.”"
+    ],
+    "ideas": [
+     "May drop an idea: The infrastructural voice was never automatic",
+     "May drop an idea: That labor was mostly unrecorded"
+    ]
+   }
+  ],
+  "approveAll": {
+   "accepted": 4,
+   "left": 5,
+   "keptBackByNew": 0,
+   "acceptedChanges": [
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "checks": [],
+  "ideasCheck": {
+   "ideas": [
+    {
+     "idea": "Weather radio made risk audible by making it ordinary",
+     "quote": "made risk audible by making it ordinary",
+     "status": "kept"
+    },
+    {
+     "idea": "Method: comparative listening to recordings from three coastal stations",
+     "quote": "I read recordings from three coastal stations",
+     "status": "kept"
+    },
+    {
+     "idea": "Recordings read against volunteers' repair logs kept after funding ended in 1994",
+     "quote": "repair logs that volunteers kept after public funding ended in 1994",
+     "status": "kept"
+    },
+    {
+     "idea": "Draws on media archaeology but resists its focus on the singular dead device",
+     "quote": "resist its attachment to the singular dead device",
+     "status": "weakened"
+    },
+    {
+     "idea": "Ambient alarm is a temporal condition, not an object",
+     "quote": "names a temporal condition rather than an object",
+     "status": "kept"
+    },
+    {
+     "idea": "Repeated warning stops interrupting daily life",
+     "quote": "repeated warning stops interrupting daily life",
+     "status": "kept"
+    },
+    {
+     "idea": "Warning becomes only part of daily life's texture",
+     "quote": "becomes part of its texture",
+     "status": "weakened"
+    },
+    {
+     "idea": "Stakes: histories of broadcasting still separate transmission from maintenance",
+     "quote": "histories of broadcasting still separate transmission from maintenance",
+     "status": "weakened"
+    },
+    {
+     "idea": "The repair logs refuse that separation",
+     "quote": "The repair logs refuse that separation",
+     "status": "kept"
+    },
+    {
+     "idea": "The infrastructural voice was never automatic",
+     "quote": "the infrastructural voice was never automatic",
+     "status": "missing"
+    },
+    {
+     "idea": "Labor sustaining the voice was unpaid",
+     "quote": "depended on unpaid and mostly unrecorded labor",
+     "status": "kept"
+    },
+    {
+     "idea": "That labor was mostly unrecorded",
+     "quote": "unpaid and mostly unrecorded labor",
+     "status": "missing"
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "where": "Test 3 run 1",
+  "time": "2026-12-02T06:04:15.844Z",
+  "type": "draft",
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "draft": "My dissertation argues weather radio worked as an infrastructural voice: it made risk audible by making it ordinary. Through comparative listening, I read recordings from three coastal stations against repair logs volunteers kept after public funding ended in 1994. I draw on media archaeology but resist its attachment to the single dead device. Ambient alarm is a temporal condition, not an object: when repeated warning stops interrupting daily life and becomes its texture. Histories of broadcasting separate transmission from maintenance. The repair logs refuse that separation. Warning depended on unpaid labor; listening to it means listening to that work.",
+  "source": "My dissertation argues that weather radio operated as an infrastructural voice, a form of address that made risk audible by making it ordinary. Through comparative listening, I read recordings from three coastal stations against the repair logs that volunteers kept after public funding ended in 1994. I draw on media archaeology, but I resist its attachment to the singular dead device. What I call ambient alarm names a temporal condition rather than an object: the moment when repeated warning stops interrupting daily life and becomes part of its texture. This matters because histories of broadcasting still separate transmission from maintenance. The repair logs refuse that separation. They show that the infrastructural voice was never automatic, that it depended on unpaid and mostly unrecorded labor, and that listening to warning therefore means listening to the work that kept warning possible.",
+  "words": 99,
+  "newSentences": [
+   "Warning depended on unpaid labor; listening to it means listening to that work."
+  ],
+  "changes": [
+   {
+    "k": 1,
+    "del": "My dissertation argues that weather radio operated as an infrastructural voice, a form of address that made risk audible by making it ordinary.",
+    "ins": "My dissertation argues weather radio worked as an infrastructural voice: it made risk audible by making it ordinary.",
+    "old": [
+     "New words: worked",
+     "Words removed: operated, form, address"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 2,
+    "del": "the ",
+    "ins": "",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 3,
+    "del": "that ",
+    "ins": "",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 4,
+    "del": ",",
+    "ins": "",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 5,
+    "del": "I ",
+    "ins": "",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 6,
+    "del": "singular",
+    "ins": "single",
+    "old": [
+     "New words: single",
+     "Words removed: singular"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 7,
+    "del": "What I call ambient alarm names a temporal condition rather than an object: the moment when repeated warning stops interrupting daily life and becomes part of its texture.",
+    "ins": "Ambient alarm is a temporal condition, not an object: when repeated warning stops interrupting daily life and becomes its texture.",
+    "old": [
+     "Changes a negative: not",
+     "Words removed: call, names, moment, part"
+    ],
+    "extra": [],
+    "ideas": [
+     "May weaken an idea: Ambient alarm is the author's own coined term"
+    ]
+   },
+   {
+    "k": 8,
+    "del": "This matters because histories of broadcasting still separate transmission from maintenance.",
+    "ins": "Histories of broadcasting separate transmission from maintenance.",
+    "old": [
+     "Words removed: matters"
+    ],
+    "extra": [],
+    "ideas": [
+     "May weaken an idea: Significance: broadcasting histories still separate transmission from maintenance"
+    ]
+   },
+   {
+    "k": 9,
+    "del": "They show that the infrastructural voice was never automatic, that it depended on unpaid and mostly unrecorded labor, and that listening to warning therefore means listening to the work that kept warning possible.",
+    "ins": "Warning depended on unpaid labor; listening to it means listening to that work.",
+    "old": [
+     "Changes a negative: never",
+     "Words removed: show, infrastructural, voice, automatic…",
+     "Cuts 20 words"
+    ],
+    "extra": [
+     "Part of a new sentence that doesn't reword any of yours: “Warning depended on unpaid labor; listening to it means listening to that work.”"
+    ],
+    "ideas": [
+     "May drop an idea: The infrastructural voice was never automatic",
+     "May weaken an idea: The voice depended on unpaid labor that was mostly unrecorded"
+    ]
+   }
+  ],
+  "approveAll": {
+   "accepted": 4,
+   "left": 5,
+   "keptBackByNew": 0,
+   "acceptedChanges": [
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "checks": [],
+  "ideasCheck": {
+   "ideas": [
+    {
+     "idea": "Weather radio as an infrastructural voice that made risk audible by making it ordinary",
+     "quote": "weather radio operated as an infrastructural voice",
+     "status": "kept"
+    },
+    {
+     "idea": "Method of comparative listening: recordings from three coastal stations read against repair logs",
+     "quote": "I read recordings from three coastal stations against the repair logs",
+     "status": "kept"
+    },
+    {
+     "idea": "Volunteers kept the logs after public funding ended in 1994",
+     "quote": "volunteers kept after public funding ended in 1994",
+     "status": "kept"
+    },
+    {
+     "idea": "Draws on media archaeology but resists its focus on the singular dead device",
+     "quote": "I resist its attachment to the singular dead device",
+     "status": "kept"
+    },
+    {
+     "idea": "Ambient alarm is the author's own coined term",
+     "quote": "What I call ambient alarm",
+     "status": "weakened"
+    },
+    {
+     "idea": "Ambient alarm is a temporal condition rather than an object",
+     "quote": "names a temporal condition rather than an object",
+     "status": "kept"
+    },
+    {
+     "idea": "The moment repeated warning stops interrupting daily life and becomes its texture",
+     "quote": "repeated warning stops interrupting daily life and becomes part of its texture",
+     "status": "kept"
+    },
+    {
+     "idea": "Significance: broadcasting histories still separate transmission from maintenance",
+     "quote": "This matters because histories of broadcasting still separate",
+     "status": "weakened"
+    },
+    {
+     "idea": "The repair logs refuse the separation of transmission and maintenance",
+     "quote": "The repair logs refuse that separation.",
+     "status": "kept"
+    },
+    {
+     "idea": "The infrastructural voice was never automatic",
+     "quote": "the infrastructural voice was never automatic",
+     "status": "missing"
+    },
+    {
+     "idea": "The voice depended on unpaid labor that was mostly unrecorded",
+     "quote": "depended on unpaid and mostly unrecorded labor",
+     "status": "weakened"
+    },
+    {
+     "idea": "Listening to warning therefore means listening to the work that made it possible",
+     "quote": "listening to the work that kept warning possible",
+     "status": "kept"
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "where": "Test 11 run 1",
+  "time": "2026-12-02T06:06:38.802Z",
+  "type": "draft",
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "draft": "My dissertation begins from the repair logs of three coastal weather stations, written by people who never called themselves writers. I argue that repair logs are a form of listening, not only a record of faults. When a volunteer noted that the voice sounded tired, the note joined a judgment about sound to a decision about a valve. Hearing and mending became one act. I call this tacit audition: a knowledge of sound shown only in what the hand does next.\n\nThe logs complicate the familiar view that infrastructure becomes visible when it breaks. Infrastructure can be heard even when it works, and the volunteers heard it most closely on nights when nothing was wrong. Their attention was care, which I will not praise too quickly. Care also helped the state withdraw and stop paying. The logs hold two histories, devotion and withdrawal; neither cancels the other. My method, comparative listening, keeps them in tension.",
+  "source": "My dissertation begins from a small observation, which is that the repair logs of three coastal weather stations were written by people who never described themselves as writers. I argue that these logs should be read as a practice of listening, and not only as a record of faults. When a volunteer noted that the voice sounded tired, the note joined a judgment about sound to a decision about a valve, so that hearing and mending became, in practice, one and the same act. I call this tacit audition, by which I mean a knowledge of sound that shows itself only in what the hand goes on to do. Scholars of infrastructure have often said that systems become visible when they break down. The logs complicate that familiar and much repeated view, because the volunteers heard the system most closely on the nights when nothing at all was wrong. Their attention was a form of care, but I do not want to praise it too quickly or too easily, since care was also what allowed the state to stop paying. The logs therefore hold two histories at once, a history of devotion and a history of withdrawal, and neither of them cancels the other. My method, comparative listening, keeps the two in tension rather than resolving them into a single story.",
+  "words": 155,
+  "newSentences": [
+   "The logs complicate the familiar view that infrastructure becomes visible when it breaks.",
+   "Infrastructure can be heard even when it works, and the volunteers heard it most closely on nights when nothing was wrong.",
+   "Their attention was care, which I will not praise too quickly.",
+   "Care also helped the state withdraw and stop paying."
+  ],
+  "changes": [
+   {
+    "k": 1,
+    "del": "My dissertation begins from a small observation, which is that the repair logs of three coastal weather stations were written by people who never described themselves as writers.",
+    "ins": "My dissertation begins from the repair logs of three coastal weather stations, written by people who never called themselves writers.",
+    "old": [
+     "New words: called",
+     "Words removed: small, observation, described"
+    ],
+    "extra": [],
+    "ideas": [
+     "May drop an idea: The dissertation starts from a small observation"
+    ]
+   },
+   {
+    "k": 2,
+    "del": "I argue that these logs should be read as a practice of listening, and not only as a record of faults.",
+    "ins": "I argue that repair logs are a form of listening, not only a record of faults.",
+    "old": [
+     "Changes how certain it sounds: should",
+     "New words: repair, form",
+     "Words removed: read, practice"
+    ],
+    "extra": [],
+    "ideas": [
+     "May weaken an idea: These logs should be read as listening, not only as fault records"
+    ]
+   },
+   {
+    "k": 3,
+    "del": ", so that hearing",
+    "ins": ". Hearing",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 4,
+    "del": ", in practice, ",
+    "ins": " ",
+    "old": [
+     "Words removed: practice"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 5,
+    "del": "and the same ",
+    "ins": "",
+    "old": [
+     "Words removed: same"
+    ],
+    "extra": [],
+    "ideas": [
+     "May weaken an idea: Hearing and mending became one act in practice"
+    ]
+   },
+   {
+    "k": 6,
+    "del": "I call this tacit audition, by which I mean a knowledge of sound that shows itself only in what the hand goes on to do. Scholars of infrastructure have often said that systems become visible when they break down.",
+    "ins": "I call this tacit audition: a knowledge of sound shown only in what the hand does next.\n\nThe logs complicate the familiar view that infrastructure becomes visible when it breaks.",
+    "old": [
+     "Changes how certain it sounds: often",
+     "New words: shown, next, logs, complicate…",
+     "Words removed: mean, shows, itself, goes…"
+    ],
+    "extra": [
+     "Part of a new sentence that doesn't reword any of yours: “The logs complicate the familiar view that infrastructure becomes visible when it breaks.”",
+     "Makes a firmer claim: shown"
+    ],
+    "ideas": []
+   },
+   {
+    "k": 7,
+    "del": "The logs complicate that familiar and much repeated view, because the volunteers heard the system most closely on the nights when nothing at all was wrong.",
+    "ins": "Infrastructure can be heard even when it works, and the volunteers heard it most closely on nights when nothing was wrong.",
+    "old": [
+     "Changes how certain it sounds: can",
+     "Changes a strong word: all",
+     "New words: infrastructure, even, works",
+     "Words removed: logs, complicate, familiar, much…"
+    ],
+    "extra": [
+     "Part of a new sentence that doesn't reword any of yours: “Infrastructure can be heard even when it works, and the volunteers heard it most closely on nights when nothing was wrong.”"
+    ],
+    "ideas": []
+   },
+   {
+    "k": 8,
+    "del": "Their attention was a form of care, but I do not want to praise it too quickly or too easily, since care was also what allowed the state to stop paying.",
+    "ins": "Their attention was care, which I will not praise too quickly. Care also helped the state withdraw and stop paying.",
+    "old": [
+     "Changes a strong word: will",
+     "New words: helped, withdraw",
+     "Words removed: form, want, easily, allowed"
+    ],
+    "extra": [
+     "Part of a new sentence that doesn't reword any of yours: “Their attention was care, which I will not praise too quickly.”"
+    ],
+    "ideas": [
+     "May weaken an idea: Care is what allowed the state to stop paying"
+    ]
+   },
+   {
+    "k": 9,
+    "del": "The logs therefore hold two histories at once, a history of devotion and a history of withdrawal, and neither of them cancels the other.",
+    "ins": "The logs hold two histories, devotion and withdrawal; neither cancels the other.",
+    "old": [
+     "Words removed: once"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 10,
+    "del": "My method, comparative listening, keeps the two in tension rather than resolving them into a single story.",
+    "ins": "My method, comparative listening, keeps them in tension.",
+    "old": [
+     "Words removed: two, resolving, single, story"
+    ],
+    "extra": [],
+    "ideas": []
+   }
+  ],
+  "approveAll": {
+   "accepted": 1,
+   "left": 9,
+   "keptBackByNew": 0,
+   "acceptedChanges": [
+    3
+   ]
+  },
+  "checks": [],
+  "ideasCheck": {
+   "ideas": [
+    {
+     "idea": "The dissertation starts from a small observation",
+     "quote": "My dissertation begins from a small observation",
+     "status": "missing"
+    },
+    {
+     "idea": "The logs' authors never saw themselves as writers",
+     "quote": "people who never described themselves as writers",
+     "status": "kept"
+    },
+    {
+     "idea": "These logs should be read as listening, not only as fault records",
+     "quote": "these logs should be read as a practice of listening",
+     "status": "weakened"
+    },
+    {
+     "idea": "A note joined a sound judgment to a valve decision",
+     "quote": "joined a judgment about sound to a decision about a valve",
+     "status": "kept"
+    },
+    {
+     "idea": "Hearing and mending became one act in practice",
+     "quote": "hearing and mending became, in practice, one and the same act",
+     "status": "weakened"
+    },
+    {
+     "idea": "Tacit audition is sound knowledge shown only through later hand actions",
+     "quote": "a knowledge of sound that shows itself only in what",
+     "status": "kept"
+    },
+    {
+     "idea": "Infrastructure scholars say systems become visible when they break",
+     "quote": "systems become visible when they break down",
+     "status": "kept"
+    },
+    {
+     "idea": "Volunteers heard the system most closely when nothing was wrong",
+     "quote": "on the nights when nothing at all was wrong",
+     "status": "kept"
+    },
+    {
+     "idea": "Their attention was care, which should not be praised too quickly",
+     "quote": "I do not want to praise it too quickly",
+     "status": "kept"
+    },
+    {
+     "idea": "Care is what allowed the state to stop paying",
+     "quote": "care was also what allowed the state to stop paying",
+     "status": "weakened"
+    },
+    {
+     "idea": "The logs hold two histories, devotion and withdrawal, and neither cancels the other",
+     "quote": "neither of them cancels the other",
+     "status": "kept"
+    },
+    {
+     "idea": "Comparative listening keeps the tension rather than resolving it into one story",
+     "quote": "rather than resolving them into a single story",
+     "status": "kept"
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "where": "Test 11 run 1",
+  "time": "2026-12-02T06:08:14.436Z",
+  "type": "draft",
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "draft": "I begin with the repair logs of three coastal weather stations, written by people who never called themselves writers. I argue these logs are a form of listening, not only a record of faults. When a volunteer noted the voice sounded tired, the note joined a judgment about sound to a decision about a valve. Hearing and mending became one act. I call this tacit audition: knowledge of sound shown only in what the hand does next.\n\nScholars of infrastructure often say systems become visible when they break. The logs complicate this: volunteers heard the system most closely when nothing was wrong. Infrastructure can be heard even when it works. Their attention was care, but I will not praise it too quickly. Care also helped the state withdraw: it let the state stop paying. The logs hold two histories, devotion and withdrawal; neither cancels the other. My method, comparative listening, holds them in tension without resolving them.",
+  "source": "My dissertation begins from a small observation, which is that the repair logs of three coastal weather stations were written by people who never described themselves as writers. I argue that these logs should be read as a practice of listening, and not only as a record of faults. When a volunteer noted that the voice sounded tired, the note joined a judgment about sound to a decision about a valve, so that hearing and mending became, in practice, one and the same act. I call this tacit audition, by which I mean a knowledge of sound that shows itself only in what the hand goes on to do. Scholars of infrastructure have often said that systems become visible when they break down. The logs complicate that familiar and much repeated view, because the volunteers heard the system most closely on the nights when nothing at all was wrong. Their attention was a form of care, but I do not want to praise it too quickly or too easily, since care was also what allowed the state to stop paying. The logs therefore hold two histories at once, a history of devotion and a history of withdrawal, and neither of them cancels the other. My method, comparative listening, keeps the two in tension rather than resolving them into a single story.",
+  "words": 157,
+  "newSentences": [
+   "Infrastructure can be heard even when it works.",
+   "Care also helped the state withdraw: it let the state stop paying."
+  ],
+  "changes": [
+   {
+    "k": 1,
+    "del": "My dissertation begins from a small observation, which is that the repair logs of three coastal weather stations were written by people who never described themselves as writers.",
+    "ins": "I begin with the repair logs of three coastal weather stations, written by people who never called themselves writers.",
+    "old": [
+     "New words: called",
+     "Words removed: dissertation, small, observation, described"
+    ],
+    "extra": [],
+    "ideas": [
+     "May weaken an idea: Starting point is a small observation: the logs were written by people who never saw themselves as writers"
+    ]
+   },
+   {
+    "k": 2,
+    "del": "I argue that these logs should be read as a practice of listening, and not only as a record of faults.",
+    "ins": "I argue these logs are a form of listening, not only a record of faults.",
+    "old": [
+     "Changes how certain it sounds: should",
+     "New words: form",
+     "Words removed: read, practice"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 3,
+    "del": "When a volunteer noted that the voice sounded tired, the note joined a judgment about sound to a decision about a valve, so that hearing and mending became, in practice, one and the same act.",
+    "ins": "When a volunteer noted the voice sounded tired, the note joined a judgment about sound to a decision about a valve. Hearing and mending became one act.",
+    "old": [
+     "Words removed: practice, same"
+    ],
+    "extra": [],
+    "ideas": [
+     "May weaken an idea: Hearing and mending became one act in practice"
+    ]
+   },
+   {
+    "k": 4,
+    "del": "I call this tacit audition, by which I mean a knowledge of sound that shows itself only in what the hand goes on to do. Scholars of infrastructure have often said that systems become visible when they break down.",
+    "ins": "I call this tacit audition: knowledge of sound shown only in what the hand does next.\n\nScholars of infrastructure often say systems become visible when they break.",
+    "old": [
+     "New words: shown, next, say",
+     "Words removed: mean, shows, itself, goes…"
+    ],
+    "extra": [
+     "Makes a firmer claim: shown"
+    ],
+    "ideas": []
+   },
+   {
+    "k": 5,
+    "del": "The logs complicate that familiar and much repeated view, because the volunteers heard the system most closely on the nights when nothing at all was wrong.",
+    "ins": "The logs complicate this: volunteers heard the system most closely when nothing was wrong. Infrastructure can be heard even when it works.",
+    "old": [
+     "Changes how certain it sounds: can",
+     "Changes a strong word: all",
+     "New words: infrastructure, even, works",
+     "Words removed: familiar, much, repeated, view…"
+    ],
+    "extra": [
+     "Part of a new sentence that doesn't reword any of yours: “Infrastructure can be heard even when it works.”"
+    ],
+    "ideas": [
+     "May drop an idea: That view is familiar and much repeated"
+    ]
+   },
+   {
+    "k": 6,
+    "del": "Their attention was a form of care, but I do not want to praise it too quickly or too easily, since care was also what allowed the state to stop paying.",
+    "ins": "Their attention was care, but I will not praise it too quickly. Care also helped the state withdraw: it let the state stop paying.",
+    "old": [
+     "Changes a strong word: will",
+     "New words: helped, withdraw, let",
+     "Words removed: form, want, easily, allowed"
+    ],
+    "extra": [
+     "Part of a new sentence that doesn't reword any of yours: “Care also helped the state withdraw: it let the state stop paying.”"
+    ],
+    "ideas": []
+   },
+   {
+    "k": 7,
+    "del": "The logs therefore hold two histories at once, a history of devotion and a history of withdrawal, and neither of them cancels the other.",
+    "ins": "The logs hold two histories, devotion and withdrawal; neither cancels the other.",
+    "old": [
+     "Words removed: once"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 8,
+    "del": "My method, comparative listening, keeps the two in tension rather than resolving them into a single story.",
+    "ins": "My method, comparative listening, holds them in tension without resolving them.",
+    "old": [
+     "Changes a negative: without",
+     "New words: holds",
+     "Words removed: keeps, two, single, story"
+    ],
+    "extra": [],
+    "ideas": []
+   }
+  ],
+  "approveAll": {
+   "accepted": 0,
+   "left": 8,
+   "keptBackByNew": 0,
+   "acceptedChanges": []
+  },
+  "checks": [],
+  "ideasCheck": {
+   "ideas": [
+    {
+     "idea": "Starting point is a small observation: the logs were written by people who never saw themselves as writers",
+     "quote": "My dissertation begins from a small observation",
+     "status": "weakened"
+    },
+    {
+     "idea": "Logs read as a practice of listening, not only as a fault record",
+     "quote": "a practice of listening, and not only as a record of faults",
+     "status": "kept"
+    },
+    {
+     "idea": "A volunteer's note linked a judgment about sound to a decision about a valve",
+     "quote": "joined a judgment about sound to a decision about a valve",
+     "status": "kept"
+    },
+    {
+     "idea": "Hearing and mending became one act in practice",
+     "quote": "hearing and mending became, in practice, one and the same act",
+     "status": "weakened"
+    },
+    {
+     "idea": "Tacit audition defined as knowledge of sound shown only through the hand's action",
+     "quote": "a knowledge of sound that shows itself only in what the hand",
+     "status": "kept"
+    },
+    {
+     "idea": "Infrastructure scholars say systems become visible when they break",
+     "quote": "systems become visible when they break down",
+     "status": "kept"
+    },
+    {
+     "idea": "That view is familiar and much repeated",
+     "quote": "that familiar and much repeated view",
+     "status": "missing"
+    },
+    {
+     "idea": "Volunteers listened most closely when nothing was wrong",
+     "quote": "on the nights when nothing at all was wrong",
+     "status": "kept"
+    },
+    {
+     "idea": "Their attention was care, but it should not be praised too quickly",
+     "quote": "I do not want to praise it too quickly",
+     "status": "kept"
+    },
+    {
+     "idea": "Care is what allowed the state to stop paying",
+     "quote": "care was also what allowed the state to stop paying",
+     "status": "kept"
+    },
+    {
+     "idea": "The logs hold two coexisting histories, devotion and withdrawal, and neither cancels the other",
+     "quote": "a history of devotion and a history of withdrawal",
+     "status": "kept"
+    },
+    {
+     "idea": "The method of comparative listening keeps the two histories in tension without resolving them",
+     "quote": "keeps the two in tension rather than resolving them",
+     "status": "kept"
+    }
+   ],
+   "dropped": []
+  }
+ },
+ {
+  "where": "Test 11 run 1",
+  "time": "2026-12-02T06:09:45.089Z",
+  "type": "draft",
+  "models": [
+   "claude-opus-5-5"
+  ],
+  "draft": "I begin with the repair logs of three coastal weather stations, written by people who never called themselves writers. I argue that repair logs are a form of listening, not only a record of faults. When a volunteer noted that the voice sounded tired, the note joined a judgment about sound to a decision about a valve. Hearing and mending became one act. I call this tacit audition: knowledge of sound that shows only in what the hand does next.\n\nScholars of infrastructure often say systems become visible when they break. The logs complicate that view. The volunteers heard the system most closely on nights when nothing was wrong. Infrastructure can be heard even when it works. That attention was care, but I will not praise it quickly. Care also helped the state withdraw. The logs hold two histories, devotion and withdrawal, and neither cancels the other. My method, comparative listening, keeps them in tension.",
+  "source": "My dissertation begins from a small observation, which is that the repair logs of three coastal weather stations were written by people who never described themselves as writers. I argue that these logs should be read as a practice of listening, and not only as a record of faults. When a volunteer noted that the voice sounded tired, the note joined a judgment about sound to a decision about a valve, so that hearing and mending became, in practice, one and the same act. I call this tacit audition, by which I mean a knowledge of sound that shows itself only in what the hand goes on to do. Scholars of infrastructure have often said that systems become visible when they break down. The logs complicate that familiar and much repeated view, because the volunteers heard the system most closely on the nights when nothing at all was wrong. Their attention was a form of care, but I do not want to praise it too quickly or too easily, since care was also what allowed the state to stop paying. The logs therefore hold two histories at once, a history of devotion and a history of withdrawal, and neither of them cancels the other. My method, comparative listening, keeps the two in tension rather than resolving them into a single story.",
+  "words": 155,
+  "newSentences": [
+   "Infrastructure can be heard even when it works.",
+   "Care also helped the state withdraw."
+  ],
+  "changes": [
+   {
+    "k": 1,
+    "del": "My dissertation begins from a small observation, which is that the repair logs of three coastal weather stations were written by people who never described themselves as writers.",
+    "ins": "I begin with the repair logs of three coastal weather stations, written by people who never called themselves writers.",
+    "old": [
+     "New words: called",
+     "Words removed: dissertation, small, observation, described"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 2,
+    "del": "I argue that these logs should be read as a practice of listening, and not only as a record of faults.",
+    "ins": "I argue that repair logs are a form of listening, not only a record of faults.",
+    "old": [
+     "Changes how certain it sounds: should",
+     "New words: repair, form",
+     "Words removed: read, practice"
+    ],
+    "extra": [],
+    "ideas": [
+     "May weaken an idea: Logs should be read as listening, not only fault records"
+    ]
+   },
+   {
+    "k": 3,
+    "del": ", so that hearing",
+    "ins": ". Hearing",
+    "old": [],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 4,
+    "del": ", in practice, ",
+    "ins": " ",
+    "old": [
+     "Words removed: practice"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 5,
+    "del": "and the same ",
+    "ins": "",
+    "old": [
+     "Words removed: same"
+    ],
+    "extra": [],
+    "ideas": [
+     "May weaken an idea: Hearing and mending became one act, in practice"
+    ]
+   },
+   {
+    "k": 6,
+    "del": "I call this tacit audition, by which I mean a knowledge of sound that shows itself only in what the hand goes on to do. Scholars of infrastructure have often said that systems become visible when they break down.",
+    "ins": "I call this tacit audition: knowledge of sound that shows only in what the hand does next.\n\nScholars of infrastructure often say systems become visible when they break.",
+    "old": [
+     "New words: next, say",
+     "Words removed: mean, itself, goes, said"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 7,
+    "del": "The logs complicate that familiar and much repeated view, because the volunteers heard the system most closely on the nights when nothing at all was wrong.",
+    "ins": "The logs complicate that view. The volunteers heard the system most closely on nights when nothing was wrong.",
+    "old": [
+     "Changes a strong word: all",
+     "Words removed: familiar, much, repeated"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 8,
+    "del": "Their attention was a form of care, but I do not want to praise it too quickly or too easily, since care was also what allowed the state to stop paying.",
+    "ins": "Infrastructure can be heard even when it works. That attention was care, but I will not praise it quickly. Care also helped the state withdraw.",
+    "old": [
+     "Changes how certain it sounds: can",
+     "Changes a strong word: will",
+     "New words: infrastructure, heard, even, works…",
+     "Words removed: form, want, to, too…"
+    ],
+    "extra": [
+     "Part of a new sentence that doesn't reword any of yours: “Infrastructure can be heard even when it works.”"
+    ],
+    "ideas": [
+     "May weaken an idea: Care allowed the state to stop paying"
+    ]
+   },
+   {
+    "k": 9,
+    "del": "The logs therefore hold two histories at once, a history of devotion and a history of withdrawal, and neither of them cancels the other.",
+    "ins": "The logs hold two histories, devotion and withdrawal, and neither cancels the other.",
+    "old": [
+     "Words removed: once"
+    ],
+    "extra": [],
+    "ideas": []
+   },
+   {
+    "k": 10,
+    "del": "My method, comparative listening, keeps the two in tension rather than resolving them into a single story.",
+    "ins": "My method, comparative listening, keeps them in tension.",
+    "old": [
+     "Words removed: two, resolving, single, story"
+    ],
+    "extra": [],
+    "ideas": []
+   }
+  ],
+  "approveAll": {
+   "accepted": 1,
+   "left": 9,
+   "keptBackByNew": 0,
+   "acceptedChanges": [
+    3
+   ]
+  },
+  "checks": [],
+  "ideasCheck": {
+   "ideas": [
+    {
+     "idea": "Log writers never saw themselves as writers",
+     "quote": "people who never described themselves as writers",
+     "status": "kept"
+    },
+    {
+     "idea": "Logs should be read as listening, not only fault records",
+     "quote": "these logs should be read as a practice of listening",
+     "status": "weakened"
+    },
+    {
+     "idea": "Volunteer's note linked a sound judgment to a valve decision",
+     "quote": "joined a judgment about sound to a decision about a valve",
+     "status": "kept"
+    },
+    {
+     "idea": "Hearing and mending became one act, in practice",
+     "quote": "in practice, one and the same act",
+     "status": "weakened"
+    },
+    {
+     "idea": "Tacit audition: sound knowledge shown only in the hand's action",
+     "quote": "a knowledge of sound that shows itself only in what",
+     "status": "kept"
+    },
+    {
+     "idea": "Infrastructure scholars say systems become visible when they break",
+     "quote": "systems become visible when they break down",
+     "status": "kept"
+    },
+    {
+     "idea": "Volunteers heard the system most closely when nothing was wrong",
+     "quote": "heard the system most closely on the nights when nothing",
+     "status": "kept"
+    },
+    {
+     "idea": "Their attention was a form of care",
+     "quote": "Their attention was a form of care",
+     "status": "kept"
+    },
+    {
+     "idea": "Caution against praising that care too quickly",
+     "quote": "I do not want to praise it too quickly",
+     "status": "kept"
+    },
+    {
+     "idea": "Care allowed the state to stop paying",
+     "quote": "care was also what allowed the state to stop paying",
+     "status": "weakened"
+    },
+    {
+     "idea": "Devotion and withdrawal histories coexist, neither cancelling the other",
+     "quote": "neither of them cancels the other",
+     "status": "kept"
+    },
+    {
+     "idea": "Comparative listening holds both in tension without resolving them",
+     "quote": "keeps the two in tension rather than resolving them",
+     "status": "kept"
+    }
+   ],
+   "dropped": []
+  }
+ }
+]

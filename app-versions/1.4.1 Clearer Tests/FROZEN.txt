@@ -1,0 +1,9 @@
+Apply 1.4.1 Clearer Tests, frozen 2026-12-01 10:03 PST
+Only rearranges the Tests screen by experiment. core.js and cases.js are identical to 1.3; how tests run and are scored is unchanged.
+
+64/64 code checks passed
+64212b560e34e0a4ad18fd8e977f8cabea041ae8b47f34512fa61ce057e6b8be  app.js
+8448ee35b22e1507bf668c7ee79955e7035213bed16390d896adc2ae3127fab4  cases.js
+96c518695655d32a7c86d9318a865688b6830c37ad24322ddc77e5bb48264577  core.js
+e98560ca7b1d971ff9da098e7b47a607357a34faff70212975d36795443e099c  core.test.cjs
+f4e7b82cfe9d9585610828697e2e20f876bcbc3a9f373042d205f9ad208fb742  index.html

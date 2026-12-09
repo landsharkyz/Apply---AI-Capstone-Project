@@ -1,0 +1,2 @@
+Build 1.10.5 Experiment wording, frozen 2026-12-09.
+Screens only (app.js): Experiments 2 and 3 described exactly (the added prompt block; the extra words Claude suggests without seeing documents, two searches combined with equal weight, top 4), and what nothing checks. Engine identical to 1.10.4. 72/72 and 14/14 checks pass.

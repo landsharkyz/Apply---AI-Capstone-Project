@@ -1,0 +1,5 @@
+Build 1.9.1 Compact Think, frozen December 1, 2026. Published as artifact version 1796177004-73f9.
+
+Screens only (app.js, index.html), after I found the Think side too long in real use. In a test with 4 questions (3 answered) and long passages, the Think side went from 2,869px to 886px of content. Changes: the side is limited to one screen height and scrolls inside on a laptop; smaller tool buttons; one short line instead of two intros; sources show 3 lines each and expand on click, with a count; the answer box starts smaller and grows; Earlier questions folded closed, with a "not in your draft yet" count in its title; the two Draft from materials options fold open when chosen.
+
+core.js and cases.js are identical to 1.9. Checked: 72/72 code checks, 48 logged runs replay identically.

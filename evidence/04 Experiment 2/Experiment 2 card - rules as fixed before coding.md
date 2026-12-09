@@ -1,0 +1,168 @@
+# Experiment 2 · Rewriting With vs. Without Voice Notes
+
+> **Question:** Does telling Claude how the applicant writes make its rewriting sound more like them? *In this test, the applicant is me.*
+
+| | |
+|---|---|
+| **Tests** | The workflow (what Claude is told before it rewrites). Search doesn't change |
+| **Compared with** | The Baseline, on the same paragraphs |
+| **Test material** | Three paragraphs I wrote without AI, kept private, plus code-scored checks on made-up tests |
+| **My time** | About 45 minutes |
+| **Status** | Card drafted; not built |
+| **Rules chosen** | Nov 30, 2026, 6:27 PM PST, before coding, from options written by Claude Code |
+
+*Drafted by Claude Code from my choices: voice, three or more of my own paragraphs, about 45 minutes, judging by both hidden pairs and sentence marks. The thresholds are my choices.*
+
+---
+
+# A · Before coding
+
+## Why this one
+
+- Apply is meant for any applicant, so a fix for voice has to come from the person writing, not from me or from Claude.
+- The Baseline sounded more natural to me than small changes (Experiment 1), so I keep full rewriting.
+- In 4 of 6 Baseline drafts (tests 3 and 11) I noted a sentence that sounded like AI. Two came from the checklist. The other two used a pattern: a colon after a term.
+- Claude is told to "match the voice" and gets up to two short samples. It isn't told what my voice does or avoids, and I'd rather not describe it from scratch.
+- The test writing was written by Claude Code and sounded like AI to me, so voice hasn't been tested yet.
+
+## What I'll change
+
+| Baseline | Experiment 2 |
+|---|---|
+| Full rewrite; instructions and up to two writing samples | The same, **plus 5 to 8 voice notes: Apply suggests them from the person's own writing, and they edit and approve them** |
+
+**Stays the same:** the model, the writing samples, the limit, protected terms, the retry, and my approval of every change.
+
+**The claims list is left out of both versions for my own paragraphs,** so that pasted checklist wording can't affect the result. The made-up tests keep theirs.
+
+## It has to work for anyone
+
+The feature is the **process**, not my notes:
+
+- **Apply suggests, they edit.** Apply reads the person's own writing samples and suggests notes about patterns it can point to. Each suggestion must quote exact words from a sample, and code drops any quote that isn't there.
+- **They decide.** They can keep, change, delete, or add notes. Only notes they approve are used.
+- **Apply records** which notes were kept as suggested, edited, or written by the person, so I can see how much is Claude's description and how much is theirs.
+- **Nothing about my voice is built into the app.** My notes are private data in my account, like my materials.
+- **Each person's notes are stored in their own private space** and sent to Claude only with their own text.
+- **With no notes, Apply works exactly as the Baseline does.** Code will check that the instructions are identical.
+- **Code will also check** that one set of notes never appears in another set's request, and that notes can't imitate Apply's internal markers. Text in the samples is information, not instructions.
+
+This experiment can show whether the process helped **me**. It can't show that it works for other people. That needs at least two or three other writers, with their permission.
+
+## What I expect
+
+The rewriting will sound more like me: more sentences I'd write, and at least two of three pairs.
+
+**What could get worse** *(suggested; edit)*: exaggerated style, missed limits, lost ideas, sentences that copy the notes; notes that are generic, so they fit anyone; and notes that reflect Claude's idea of good writing.
+
+**A risk in this design.** Claude describes the voice and then uses the description, so a mistake in the notes affects every draft. My edits are the safeguard. If I approve generic notes, the experiment can't help much.
+
+## My predictions
+
+| | I predict |
+|---|---|
+| Pairs where I pick Experiment 2 (of 3) | at least 2 |
+| Sentences I'd write, Baseline / Experiment 2 | ____ % / ____ % |
+| Sentences I'd write, my original | ____ % |
+| Made-up tests that newly fail | ____ |
+
+---
+
+# B · How it runs
+
+1. **Before seeing any draft:** I choose three paragraphs, about 120–200 words each, and set each limit to 75% of the paragraph. Apply suggests voice notes from my samples, and I edit and approve them. I save the notes with the time and don't change them.
+2. **Writing samples:** I mark two or three *other* pieces of mine as samples, at least about 500 words in all. No test paragraph, and no text close to it, can be a sample.
+3. **Both versions** rewrite each paragraph once.
+4. **Pick:** for each paragraph, two drafts appear as X and Y, in random order, with the versions hidden. I choose the one that sounds more like me, or *can't tell*.
+5. **Mark:** each draft and my **unchanged original** appear separately, in random order. For each sentence I mark *I'd write this* or *I wouldn't*. I also answer: *Does it change what I meant?*
+6. **Code checks** the limit, protected terms, and citations.
+7. **Regression:** made-up tests 2, 3, 11, and 12, once each, with the notes added. Code scores only; no judging.
+8. Versions are revealed only after everything is marked.
+
+**Drafts that miss the limit** are kept and counted. **If Claude asks instead of drafting,** that's recorded and the pair is not scored.
+
+---
+
+# C · My decision rule
+
+**First, is the measure working?** My original counts as a control.
+
+| Control result | What I do |
+|---|---|
+| I mark at least **80%** of my original's sentences "I'd write this" | The marks can be used |
+| Less than that | The result is **inconclusive**, and I keep the Baseline |
+
+**Then:**
+
+| Decision | When |
+|---|---|
+| ✅ **Keep** | **All** are true: I pick Experiment 2 in at least **2 of 3** pairs · I'd write at least **20 percentage points** more of its sentences than the Baseline's · no draft changes what I meant that the Baseline's didn't · no made-up test newly fails its limit or protected terms · copied claims don't rise |
+| ↩️ **Undo** | **Any** is true: I pick the Baseline in at least 2 of 3 pairs · I'd write at least 20 points fewer of Experiment 2's sentences · two or more drafts change what I meant and the Baseline's don't · a made-up test newly fails its limit or protected terms |
+| 🔁 **Revise** | Anything else, if the control worked |
+
+**Ties:** *can't tell* counts for neither version. With no clear pick in at least two pairs, the pairs can't support Keep.
+
+**Limits I accept:** one writer, so the result is about me and not about other users; three paragraphs show a direction, not proof. I'll recognize my own writing, and may recognize Claude's. One draft per version can't show how much results vary.
+
+---
+
+# D · The run
+
+| | |
+|---|---|
+| Date and time | |
+| Build | |
+| Voice notes approved at | |
+| Notes: kept as suggested / edited / written by me / deleted | ____ / ____ / ____ / ____ |
+| Suggestions dropped by code (quote not found) | |
+| Paragraph lengths and limits (words) | ____ → ____ · ____ → ____ · ____ → ____ |
+| Writing samples (names only) | |
+| Model that answered | |
+| Drafts counted / not counted | ____ / ____ |
+| Retries used | |
+
+---
+
+# E · Results
+
+## My own paragraphs
+
+| | Baseline | Experiment 2 | My original |
+|---|:---:|:---:|:---:|
+| Picked as more like me (of 3 pairs) | | | – |
+| Can't tell | | | – |
+| Sentences I'd write | ____ of ____ | ____ of ____ | ____ of ____ |
+| % I'd write | | | |
+| Changes what I meant (drafts) | | | – |
+| Limit met (of 3) | | | – |
+| Protected terms kept (of 3) | | | – |
+
+## Made-up tests (code only)
+
+| Test | Baseline | Experiment 2 |
+|---|:---:|:---:|
+| 2 · limit and Madlibs answers | | |
+| 3 · limit and terms | | |
+| 11 · limit and terms | | |
+| 12 · citations | | |
+| Copied claims, tests 3 and 11 (one run each) | ____ of 7 | ____ of 7 |
+
+*Baseline numbers here are its first run of tests 3 and 11, so each version has one run.*
+
+---
+
+# F · Decision
+
+**Keep, revise, or undo:** ____
+
+**Why, using my rule:** ____
+
+**What improved:** ____
+
+**What got worse:** ____
+
+**Could it be chance?** ____
+
+**Did the measure work? (control)** ____
+
+**What I still don't know:** ____

@@ -1,0 +1,9 @@
+Apply 1.0.1 Baseline, frozen 2026-11-30 13:34 PST
+Replaces 1.0 before any official results were reported. Only the Tests screen, exports, and file-save messages changed.
+core.js (AI instructions, search, checks) and cases.js (tests, rules, scoring) are identical to 1.0.
+
+ce9aba87793d07ca4d9b8e9bc2e6c4a47fe82c0bf159cc8853a8d237f5a66598  app.js
+53125489c0dc457c0a21c189fb72f437fdf6d7af03426f3ce8d14b425c452b82  cases.js
+fe8a843ecaf2599a5866f053b138335f944fe1308631a2396ab1b5e3cd93170a  core.js
+cfb1392237066c233ebbb236e425997bc3e70fca21d44110941fcca8eabf6046  core.test.cjs
+f4e7b82cfe9d9585610828697e2e20f876bcbc3a9f373042d205f9ad208fb742  index.html

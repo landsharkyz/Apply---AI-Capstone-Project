@@ -1,0 +1,8 @@
+Build 1.9 Drafts from materials, frozen December 1, 2026. Published as artifact version 1796176515-2965.
+
+New features, added after my own use as the tester; not part of any experiment and not officially tested:
+A. "Start from my own sentences": search finds up to 8 passages for the section; Claude chooses and orders numbered sentences; code copies them exactly (no AI words), drops unknown numbers, keeps within the word limit, and lists up to 3 gaps. Added as words reused from my materials.
+C. "Write a first draft with AI": Claude writes the section from up to 8 passages, my current draft, and writing samples, using only facts in them and writing [MISSING: ...] where they say nothing. Code checks length, terms, and citations (one retry). Every sentence comes back as a suggested change for review; accepted words count as AI words.
+Both live in Write > Think > Draft from materials.
+
+The existing engine is unchanged: core.js only gains new functions, and cases.js is identical. Checked: 72/72 code checks, all 48 logged runs replay identically, and the Baseline, Experiment 1, and Experiment 2 fingerprints match.

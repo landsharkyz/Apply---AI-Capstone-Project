@@ -1,0 +1,3 @@
+Build 1.8.1 Easier reading, frozen December 1, 2026. Published as artifact version 1796173537-be22.
+
+Type settings only (index.html; build name in app.js): help text and small lines one size larger (hints 15px, notes and lists 16px, nothing below 14px), labels and headings bolder for scanning (Instrument Sans 700 added). Literata kept for writing. core.js and cases.js are identical to 1.6. Checked: 72/72 code checks, 48 logged runs replay identically.

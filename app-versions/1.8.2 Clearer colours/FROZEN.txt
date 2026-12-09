@@ -1,0 +1,3 @@
+Build 1.8.2 Clearer colours, frozen December 1, 2026. Published as artifact version 1796173643-1d61.
+
+Colours only (index.html; build name in app.js): same warm neutral palette with more contrast. Grey text #5f6166 (was #6b6d72; now 5.3:1 or better on every light background, was 4.5:1 on the Think tint), ink-blue #34507a (was #3d5a80), a more distinct Think tint #f2eee4, slightly firmer lines; matching dark-mode values. Every text colour meets 4.5:1 in light and dark. core.js and cases.js are identical to 1.6. Checked: 72/72 code checks, 48 logged runs replay identically.

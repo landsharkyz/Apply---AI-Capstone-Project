@@ -1,0 +1,9 @@
+Apply 1.4 Optional voice notes, frozen 2026-12-01 09:59 PST
+Adds optional voice notes to everyday writing, off unless turned on for an application. Added after Experiment 2, whose result was Undo; not tested for benefit. core.js and cases.js are identical to 1.3. With the option off, the rewriting request is identical to the Baseline's.
+
+64/64 code checks passed
+116848a6b0ec854aaf9e24f9d4dca901315ae84ba91f24b8c41d26a273d83b7d  app.js
+8448ee35b22e1507bf668c7ee79955e7035213bed16390d896adc2ae3127fab4  cases.js
+96c518695655d32a7c86d9318a865688b6830c37ad24322ddc77e5bb48264577  core.js
+e98560ca7b1d971ff9da098e7b47a607357a34faff70212975d36795443e099c  core.test.cjs
+f4e7b82cfe9d9585610828697e2e20f876bcbc3a9f373042d205f9ad208fb742  index.html

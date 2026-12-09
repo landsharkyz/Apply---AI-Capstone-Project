@@ -1,0 +1,5 @@
+Build 1.8 Calm design, frozen December 1, 2026. Published as artifact version 1796173369-4c09.
+
+Look only (index.html, and a few screen lines in app.js). A calm, minimal design chosen by me: warm white, near-black ink, soft greys, a muted ink-blue only for suggestions and links, no coloured header band, plain text tabs, larger serif draft text. Touches for thinking: the tools side is titled Think on a soft warm tint; the current question and answer box are larger; earlier answers show as note cards, marked "Not in your draft yet" and shown open when any are not yet added.
+
+core.js and cases.js are identical to 1.6. Checked: 72/72 code checks, 48 logged runs replay identically, fingerprints match.

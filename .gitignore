@@ -1,0 +1,21 @@
+# Private: never upload
+app-backups/
+evidence/07 Real use - PRIVATE/
+evidence/08 Working conversations/*.zip
+assignment-guidelines/
+app/.Rhistory
+
+# Screenshots that may show private paragraphs, voice notes or sealed questions.
+# Check each one yourself before removing its line.
+reports/screenshots/experiment-2-judge.png
+reports/screenshots/experiment-2-judge-2.png
+reports/screenshots/experiment-2-setup.png
+reports/screenshots/experiment-2-voice.png
+reports/screenshots/experiment-3-questions.png
+reports/screenshots/experiment-3-judge.png
+reports/screenshots/experiment-3-tests.png
+reports/screenshots/live-app-1.png
+
+# System files
+.DS_Store
+**/.DS_Store

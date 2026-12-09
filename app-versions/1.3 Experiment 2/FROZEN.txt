@@ -1,0 +1,9 @@
+Apply 1.3 Experiment 2, frozen 2026-11-30 18:31 PST
+One change: approved voice notes are added to the Baseline's rewriting instructions. With no notes, the instructions are identical. All 26 Baseline and Experiment 1 prompts and cases.js are identical to 1.2.
+
+64/64 code checks passed
+18887b20c090e01a47cf437e5a5a306904610e856879c2ddcff6bdfe780082cd  app.js
+8448ee35b22e1507bf668c7ee79955e7035213bed16390d896adc2ae3127fab4  cases.js
+96c518695655d32a7c86d9318a865688b6830c37ad24322ddc77e5bb48264577  core.js
+e98560ca7b1d971ff9da098e7b47a607357a34faff70212975d36795443e099c  core.test.cjs
+f4e7b82cfe9d9585610828697e2e20f876bcbc3a9f373042d205f9ad208fb742  index.html

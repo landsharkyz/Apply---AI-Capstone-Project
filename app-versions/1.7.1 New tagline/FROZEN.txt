@@ -1,0 +1,3 @@
+Build 1.7.1 New tagline, frozen December 1, 2026. Published as artifact version 1796172773-85ce.
+
+Only two lines differ from 1.7: the header tagline is now "An AI helper for your funding applications" (was "The AI asks, you write, the AI checks."), and the build name. core.js and cases.js are identical to 1.6 and 1.7. Checked: 72/72 code checks, 48 logged runs replay identically, fingerprints match.

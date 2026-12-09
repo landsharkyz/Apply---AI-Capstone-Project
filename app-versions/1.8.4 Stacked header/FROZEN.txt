@@ -1,0 +1,3 @@
+Build 1.8.4 Stacked header, frozen December 1, 2026. Published as artifact version 1796175736-f37d.
+
+Header only (index.html; build name in app.js): caret mark and "Apply" larger (32px, bold sans), the tagline on its own line beneath, aligned with the name; build and save status at the right. core.js and cases.js are identical to 1.6. Checked: 72/72 code checks, 48 logged runs replay identically.

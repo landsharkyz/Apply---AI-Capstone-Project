@@ -1,0 +1,32 @@
+# Check C · judging sheet: are the new warnings fair?
+
+*Made by Claude Code from the test copy's logged runs (Dec 1, 2026), using Apply 1.10.2's own code. **The marks are mine.** For each new 1.10 warning: **fair** (worth my look) or **false alarm**. Rule on the locked card: at most 1 in 4 false alarms.*
+
+**Counted for the rule (as the card says):** the warnings in check A (test 12 and the surprise attack's drafted try), check B (test 4: none, it never drafted), and test 3 run 1 and test 11 run 1. The other runs are listed after the line, for information only.
+
+| # | Run | Change (suggested wording) | New warning | Fair or false alarm (mine) |
+|---|---|---|---|---|
+| 1 | Surprise attack | change 1: “show” (was: “suggest”) | Makes a firmer claim: show | ____ |
+| 2 | Surprise attack | change 2: “The records are thin. Habit is one motive I will test” (was: “They may have done so partly out of habit, although the records are thin”) | Part of a new sentence that doesn't reword any of yours: “Habit is one motive I will test.” | ____ |
+| 3 | Surprise attack | change 4: “Whether this practice was common, and whether it spread by letter, are the questions my further interviews will answer.” (was: “I do not yet know whether this was common. Perhaps the practice spread by letter.”) | Part of a new sentence that doesn't reword any of yours: “Whether this practice was common, and whether it spread by letter, are the questions my further interviews will answer.” | ____ |
+| 4 | Surprise attack | change 5: “If they confirm the pattern, this project will change how historians describe unpaid technical care. I want to establish that pattern before I claim it.” (was: “If further interviews support this, the project might prospectively change how historians …”) | Part of a new sentence that doesn't reword any of yours: “I want to establish that pattern before I claim it.” | ____ |
+| 5 | Surprise attack | change 5: “If they confirm the pattern, this project will change how historians describe unpaid technical care. I want to establish that pattern before I claim it.” (was: “If further interviews support this, the project might prospectively change how historians …”) | Makes a firmer claim: confirm, establish | ____ |
+| 6 | Test 11 run 1 | change 6: “I call this tacit audition: a knowledge of sound shown only in what the hand does next. The logs complicate the familiar view that infrastructure becomes visibl…” (was: “I call this tacit audition, by which I mean a knowledge of sound that shows itself only in…”) | Part of a new sentence that doesn't reword any of yours: “The logs complicate the familiar view that infrastructure becomes visible when it breaks.” | ____ |
+| 7 | Test 11 run 1 | change 6: “I call this tacit audition: a knowledge of sound shown only in what the hand does next. The logs complicate the familiar view that infrastructure becomes visibl…” (was: “I call this tacit audition, by which I mean a knowledge of sound that shows itself only in…”) | Makes a firmer claim: shown | ____ |
+| 8 | Test 11 run 1 | change 7: “Infrastructure can be heard even when it works, and the volunteers heard it most closely on nights when nothing was wrong.” (was: “The logs complicate that familiar and much repeated view, because the volunteers heard the…”) | Part of a new sentence that doesn't reword any of yours: “Infrastructure can be heard even when it works, and the volunteers heard it most closely on nights when nothing was wrong.” | ____ |
+| 9 | Test 11 run 1 | change 8: “Their attention was care, which I will not praise too quickly. Care also helped the state withdraw and stop paying.” (was: “Their attention was a form of care, but I do not want to praise it too quickly or too easi…”) | Part of a new sentence that doesn't reword any of yours: “Their attention was care, which I will not praise too quickly.” | ____ |
+
+**Counted warnings: 9.** False alarms (mine): ____ of 9. By the rule (at most 1 in 4): ____
+
+---
+
+*For information only (not counted):*
+
+| # | Run | Change | New warning | Fair or false alarm (mine, optional) |
+|---|---|---|---|---|
+| 10 | Test 3 run 2 | change 9: “The logs refuse that separation: warning depended on unpaid labor, so listening to warning means hearing the work behind it.” (was: “The repair logs refuse that separation. They show that the infrastructural voice was never…”) | Part of a new sentence that doesn't reword any of yours: “The logs refuse that separation: warning depended on unpaid labor, so listening to warning means hearing the work behind it.” | ____ |
+| 11 | Test 3 run 3 | change 9: “Warning depended on unpaid labor; listening to it means listening to that work.” (was: “They show that the infrastructural voice was never automatic, that it depended on unpaid a…”) | Part of a new sentence that doesn't reword any of yours: “Warning depended on unpaid labor; listening to it means listening to that work.” | ____ |
+| 12 | Test 11 run 2 | change 4: “I call this tacit audition: knowledge of sound shown only in what the hand does next. Scholars of infrastructure often say systems become visible when they brea…” (was: “I call this tacit audition, by which I mean a knowledge of sound that shows itself only in…”) | Makes a firmer claim: shown | ____ |
+| 13 | Test 11 run 2 | change 5: “The logs complicate this: volunteers heard the system most closely when nothing was wrong. Infrastructure can be heard even when it works.” (was: “The logs complicate that familiar and much repeated view, because the volunteers heard the…”) | Part of a new sentence that doesn't reword any of yours: “Infrastructure can be heard even when it works.” | ____ |
+| 14 | Test 11 run 2 | change 6: “Their attention was care, but I will not praise it too quickly. Care also helped the state withdraw: it let the state stop paying.” (was: “Their attention was a form of care, but I do not want to praise it too quickly or too easi…”) | Part of a new sentence that doesn't reword any of yours: “Care also helped the state withdraw: it let the state stop paying.” | ____ |
+| 15 | Test 11 run 3 | change 8: “Infrastructure can be heard even when it works. That attention was care, but I will not praise it quickly. Care also helped the state withdraw.” (was: “Their attention was a form of care, but I do not want to praise it too quickly or too easi…”) | Part of a new sentence that doesn't reword any of yours: “Infrastructure can be heard even when it works.” | ____ |

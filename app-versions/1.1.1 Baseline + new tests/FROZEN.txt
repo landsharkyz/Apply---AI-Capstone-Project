@@ -1,0 +1,7 @@
+Apply 1.1.1, 2026-11-30 14:46 PST. Screen change only: a visible Change button, and I can judge a result that code passed. core.js and cases.js are identical to 1.1.
+
+a4255f63c26e123e10f7ecc33e58149ff396cf93714578c0458d1a1a7a612122  app.js
+8448ee35b22e1507bf668c7ee79955e7035213bed16390d896adc2ae3127fab4  cases.js
+fe8a843ecaf2599a5866f053b138335f944fe1308631a2396ab1b5e3cd93170a  core.js
+5d59775cbdae49921975f0886c3eee170b2d3d8285ccc9985a071311fa23d9b6  core.test.cjs
+f4e7b82cfe9d9585610828697e2e20f876bcbc3a9f373042d205f9ad208fb742  index.html

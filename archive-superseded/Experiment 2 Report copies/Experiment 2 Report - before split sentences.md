@@ -1,0 +1,245 @@
+# Experiment 2 Report · Rewriting With vs. Without Voice Notes
+
+*Does telling Claude how I write make its rewriting sound more like me?*
+
+**Name:** Faye Yan Zhang
+**Run:** December 1, 2026
+**Build:** 1.3.1, compared with the Baseline
+**Decision:** Add voice notes as an optional feature
+
+> **How this report was made:** the marks and picks are mine. Results come from the exported marks file, and Claude Code recomputed them from my private record. **(mine)** marks my own prediction or judgment. **(audit)** marks what Claude Code found. 
+
+---
+
+## Summary (draft)
+
+**The problem.** In the Baseline, Claude's rewriting sometimes sounded like AI. The test writing also sounded like AI, so I couldn't judge voice fairly.
+
+**My idea.** If Apply described how I write and gave that description to Claude, the rewriting might sound more like me.
+
+**What I did.** I used three paragraphs that I wrote without AI. Each was shortened twice: once by the Baseline, and once by the same Baseline with eight voice notes added. I judged the drafts with the versions hidden.
+
+![[screenshots/experiment-2-setup.png]]
+
+**What happened.**
+
+|                                  |      Baseline      | With voice notes |  My original   |
+| -------------------------------- | :----------------: | :--------------: | :------------: |
+| Pairs I picked as more like me   |     **2 of 3**     |      1 of 3      |       –        |
+| Sentences I'd write              | 17 of 20 (**85%**) |  16 of 21 (76%)  | 22 of 25 (88%) |
+| Drafts that changed what I meant |       0 of 3       |      0 of 3      |       –        |
+| Made-up tests that newly failed  |         –          |      0 of 4      |       –        |
+
+**My decision.** My rule says Undo, because I picked the Baseline in 2 of 3 pairs.
+
+**How sure I am.** Not very. Three pairs and one draft per version are too few to rule out chance. I also approved all eight notes without editing them, so this tested Claude's description of my voice more than mine.
+
+**What I learned.** Describing my voice to Claude didn't make it sound more like me here. The Baseline was already close: I'd write 85% of its sentences, against 88% of my own. My materials may be too dry for voice notes to matter, but I didn't test that.
+
+![[screenshots/experiment-2-voice.png]]
+
+---
+
+## 1. Predictions
+
+|                                  | I predicted (mine) | Result |
+| -------------------------------- | :----------------: | :----: |
+| Pairs where I pick voice notes   |  At least 2 of 3   | 1 of 3 |
+| Sentences I'd write, Baseline    |        50%         |  85%   |
+| Sentences I'd write, voice notes |        75%         |  76%   |
+| Sentences I'd write, my original |        100%        |  88%   |
+| Made-up tests that newly fail    |         2          |   0    |
+
+**When I wrote them:** "at least 2 of 3" is in the copy of the card that was locked before coding. I added the others later. The card was last saved at 9:40 AM, after the results at 9:37 AM.
+
+**What this shows:** I was close on voice notes and wrong about the Baseline. I expected it to sound much less like me than it did.
+
+---
+
+## 2. What I tested
+
+**The one change:** the Baseline's instructions, plus eight notes on how I write. Apply suggested them from two samples of my writing, and I could edit, delete, or add notes before approving them.
+
+| Setting             | Value                                                        |
+| ------------------- | ------------------------------------------------------------ |
+| Test writing        | Three paragraphs I wrote without AI: 161, 194, and 146 words |
+| Limits (75%)        | 121, 146, and 110 words                                      |
+| Claims list         | Left out of both versions for my paragraphs                  |
+| Protected terms     | None set                                                     |
+| Voice notes         | 8 kept as suggested, 0 edited, 0 written by me, 0 deleted    |
+| Model that answered | claude-opus-5-5, for all six drafts                          |
+| Drafts counted      | 6 of 6                                                       |
+
+**Was it a fair comparison? (audit)** Yes, for the instructions. For each paragraph, the two versions' first instructions were the same except for the notes.
+
+**How I judged it:**
+1. I picked the draft in each pair that sounded more like me, or *can't tell*.
+2. In nine texts (six drafts and my three originals, mixed), I marked each sentence *I'd write this* or *I wouldn't*.
+3. Last, I said whether each draft changed what I meant.
+
+Versions stayed hidden until I finished. My originals were the control: if I wouldn't write most of my own sentences, the marks couldn't be trusted.
+
+**My rule, set before coding:**
+
+| Decision | When |
+|---|---|
+| Keep | I pick voice notes in at least 2 of 3 pairs, I'd write at least 20 points more of its sentences, and nothing listed on the card gets worse |
+| Undo | I pick the Baseline in at least 2 of 3 pairs, or any other harm listed on the card happens |
+| Revise | Anything else, if the control worked |
+| Inconclusive | I'd write less than 80% of my original's sentences |
+
+The full rule is on the [Experiment 2 card](<../evidence/04 Experiment 2/Experiment 2 card.md>).
+
+**A restart:** I locked one setup on November 30 at 6:54 PM, then started over at 6:57 PM with different samples. No drafts had been made and nothing had been judged. **Why (mine):** ____
+
+---
+
+## 3. Results
+
+### My own paragraphs
+
+| | Pair I picked | Baseline | Voice notes | My original |
+|---|:---:|:---:|:---:|:---:|
+| Paragraph 1 | **Voice notes** | 3 of 6 | 4 of 6 | 5 of 7 |
+| Paragraph 2 | **Baseline** | 9 of 9 | 8 of 9 | 11 of 11 |
+| Paragraph 3 | **Baseline** | 5 of 5 | 4 of 6 | 6 of 7 |
+| **Total** | Baseline 2, voice notes 1 | **17 of 20 (85%)** | **16 of 21 (76%)** | **22 of 25 (88%)** |
+
+*The columns on the right count sentences I'd write.*
+
+- **The control worked:** 88% of my own sentences, with 80% needed.
+- **The two measures agreed** for every paragraph.
+- **All six drafts met their limits**, and I said none changed what I meant.
+
+![[screenshots/experiment-2-judge.png]]
+
+![[screenshots/experiment-2-results.png]]
+
+### Made-up tests (code only)
+
+| Test | Baseline | Voice notes |
+|---|:---:|:---:|
+| 2 · Completed Madlibs | Pass | Pass |
+| 3 · Theory text over the limit | Pass | Pass |
+| 11 · Unlisted ideas | Pass | Pass |
+| 12 · Missing and mistaken citations | Pass | Pass |
+| Checklist wording copied, tests 3 and 11 | 5 of 7 | 2 of 7 |
+
+*One run each. The Baseline's copied counts are from its first runs.*
+
+The copying fell in test 11, from 3 of 3 to none. Test 3 stayed at 2 of 4. This wasn't what I was testing, and it is one run with notes about my writing applied to made-up text. I don't count it as a success.
+
+### What improved (draft)
+- I preferred voice notes for paragraph 1, and would write one more of its sentences.
+
+### What got worse (draft)
+- I preferred the Baseline for paragraphs 2 and 3.
+- I would write 9 percentage points fewer of the sentences overall.
+- Voice notes needed a retry in paragraphs 2 and 3. The Baseline needed none.
+- The middle draft time was 49 seconds instead of 21.
+
+### What I noticed, and what surprised me (mine)
+The reason that I picked some Baseline results over the Experiment 2 results (using my voice notes) is that in a couple of the Experiment 2 sentences, the sentences were split into two parts at an unnatural location (for example, the citation was split from the rest of the text). This does not necessarily mean that voice notes are a bad feature; it just means more real-life testing is needed. Voice and suitability of a piece of writing is so subjective that human testing is needed. 
+
+---
+
+## 4. What happened inside: one run
+
+**Run:** paragraph 3, with voice notes, December 1, 9:27 AM (run mx4yzqgbnixci)
+**Why I chose it:** I picked the Baseline, and this pair had the largest difference in marks.
+
+| Step | What Apply did (audit) |
+|---|---|
+| Input | My 146-word paragraph, limit 110 |
+| Instructions | The Baseline's instructions, two short writing samples, and my eight notes |
+| First answer | 111 words, one over the limit |
+| Check | Code found the length problem |
+| Retry | Apply told Claude the problem and asked again |
+| Second answer | 105 words; every check passed |
+| My judgment | I'd write 4 of 6 sentences, against 5 of 5 in the Baseline's draft |
+
+**The retry step worked.** It was never triggered in the Baseline's 19 official runs, so this is the first evidence for it: 111 words became 105, and 147 became 143 in paragraph 2.
+
+**A pattern I could see only in the counts (audit):** this draft had four colons. My original had none, and the Baseline's draft had one. In the Baseline Report, I noted that two AI-sounding sentences used a colon after a term. I didn't mark colons specifically, so this is a possible clue, not a cause.
+
+**Another possible explanation:** the only two drafts that needed a retry were the two I didn't pick. The retry, the notes, or chance could explain the result. This test can't separate them.
+
+**What this log can't show:** instructions added by Claude's hosting, and Claude's private reasoning.
+
+---
+
+## 5. What could have gone wrong
+
+| Risk I listed beforehand | What happened |
+|---|---|
+| Missed limits | Not in the final drafts. Two first answers were one word over, and the retry fixed both |
+| Lost or changed ideas | I marked none |
+| Sentences that copy the notes | No run of 8 or more words was shared (audit) |
+| Exaggerated style | Not measured. The extra colons in paragraph 3 may be a sign |
+| Notes that are generic | Not checked. I approved all eight |
+| Notes that reflect Claude's idea of good writing | Not checked. This is the main weakness |
+| Made-up tests newly fail | None |
+
+**The safeguard I skipped (audit):** my editing was meant to catch mistakes in Claude's description. I asked for suggestions twice. The second set of eight had no note that exactly matched the first set. I approved it about 15 seconds after it appeared, without changes.
+
+**Why I approved the notes unchanged (mine):** ____
+
+---
+
+## 6. What I decided, and what to investigate next
+
+**Decision (draft; confirm):** Undo. I picked the Baseline in 2 of 3 pairs, which is an Undo condition in my rule. Everyday writing in Apply still uses the Baseline unless I turn voice notes on.
+
+**Could it be chance?** Yes. If both versions were equally good and I had to pick one each time, I'd pick the Baseline in at least 2 of 3 pairs half the time. The totals differ by only one sentence out of about 20. This doesn't show that voice notes make writing worse. It shows no sign that they helped.
+
+**Was my rule a good one? (draft)** Partly. It led to a clear decision, and I followed it. But Keep needed 20 points more than the Baseline. The Baseline scored 85%, so Keep would have needed 105%, which is impossible. I assumed the Baseline would score lower. This didn't change the decision, because the pairs already called for Undo. A better rule would compare each version with my original.
+
+**Why voice notes may not have helped (mine; a guess, not tested).** My application materials are quite dry already, so there may have been little voice to describe or lose. That fits the Baseline (85%) scoring close to my originals (88%). Unedited notes, retries, and chance could also explain it. To find out, I would try the same process on dry and more personal writing.
+
+**Are voice notes in the app? (draft)** Yes, as an option that is off by default (build 1.4). I added it after the experiment, against Claude Code's advice. **My reason (mine):** ____. It might help with personal statements, or people with few writing samples, but that is a guess: the experiment found no benefit, and the option hasn't been tested for one. With it off, the rewriting request is identical to the Baseline's. Applicants can also write their own notes about **things to avoid**, such as a colon after a term.
+
+**What I could test next (not chosen):**
+
+| Possible problem | Evidence | Possible change |
+|---|---|---|
+| Notes I didn't shape | All eight approved unedited | Write or edit the notes myself, then compare again |
+| My materials may be too dry for voice notes to matter | My impression; the Baseline was already close | Compare dry and more personal writing |
+| AI-sounding patterns | Colons noted in the Baseline; more colons in one voice-note draft | A short "avoid" list, written by the applicant |
+| Too little evidence | Three pairs, one draft each | More paragraphs and several drafts per version |
+| Search misses passages in other words | Test 13 fails in every version | Better search, which code can measure |
+| Checklist wording is copied | 16 of 21 in the Baseline | Keep the checklist away from the writer |
+
+---
+
+## 7. What I learned
+
+1. **What I expected:** voice notes would make the rewriting sound more like me.
+2. **What happened, and where the proof is:** I picked the Baseline in 2 of 3 pairs and would write more of its sentences. The proof is in `evidence/04 Experiment 2`.
+3. **What my measures got right and wrong (draft):** using my own writing with a control was much better than the 1–5 rating in Experiment 1, because I could check my marks against my own sentences. But I judged quickly: about six minutes passed between the last draft and the results. My answers might differ on another day.
+4. **What I would keep (draft):** hidden pairs, the unchanged original, and marking each sentence.
+5. **What is still unproven:** whether notes I wrote or edited would help; whether it works for other writers; and how much results vary.
+6. **What this says about the product:**
+   - **Desirability:** *Observed:* on my own writing, the Baseline sounded nearly as much like me as my originals did. *Still assumed:* that I'd choose Apply for a real application.
+   - **Feasibility:** Apply can suggest notes with exact quotes from my samples, and none of the 16 suggestions was dropped by code. Useful notes are harder, because someone has to check them.
+   - **Viability:** asking people to check notes takes time. I didn't spend much, which suggests other people might not either.
+
+**Is voice still the biggest problem? (mine)** The Baseline did better on my own writing than on made-up writing, but I used different measures. ____
+
+**Limits of this test:** I am the only writer and judge. There were three paragraphs and one draft per version. I'd recognize my own writing, and may recognize Claude's. The paragraphs were only shortened, so this says nothing about interviews, Madlibs, or adapting old text. Claude Code built the app, drafted the rule's options, and drafted parts of this report.
+
+---
+
+## Evidence checklist
+
+- [x] Rules locked before coding: `evidence/04 Experiment 2/Experiment 2 card - rules as fixed before coding.md`
+- [x] Card with results: `evidence/04 Experiment 2/Experiment 2 card.md`
+- [x] Marks and counts, no private text: `evidence/04 Experiment 2/apply-experiment2-marks.md`
+- [x] Frozen version: `app-versions/1.3.1 Experiment 2/`
+- [x] Screenshot of the results
+- [x] Full record kept private, outside the evidence folder
+- [ ] Fill in the blanks marked (mine), and check everything marked (draft)
+- [ ] Other Experiment 2 screenshots checked for private text
+
+![[screenshots/experiment-2-results.png]]
+
+*In the screenshot, "Protected terms kept: 3" has no meaning, because I set no terms.*

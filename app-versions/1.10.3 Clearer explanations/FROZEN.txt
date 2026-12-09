@@ -1,0 +1,3 @@
+Build 1.10.3 Clearer explanations, frozen 2026-12-09.
+Screens only (app.js): a "Start here" story on Tests > Overview (question, change, result, decision for the Baseline, Experiments 1-3, and wider search), a build-by-build list of changes, explanations of terms, and each experiment page now shows its locked rule and decision. "The rule on your card" now says "the rule at the top of this page".
+core.js, cases.js, index.html are byte-identical to 1.10.2. 72/72 and 14/14 code checks pass.

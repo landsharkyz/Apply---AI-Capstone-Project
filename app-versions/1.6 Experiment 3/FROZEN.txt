@@ -1,0 +1,9 @@
+Apply 1.6 Experiment 3, frozen 2026-12-01 11:55 PST
+Adds Experiment 3 (interview search with suggested words). Baseline, Experiment 1, and Experiment 2 requests are unchanged: fingerprints match, and all 48 logged runs replay identically. Everyday writing is unchanged. core.js gains suggestWords and searchBoth; cases.js gains the six made-up questions, saved before coding.
+
+72/72 code checks passed
+501032af6eb12aa0c48518d2da59388cc7f2186360b8778d54def88a27e2d286  app.js
+e64e8350934065b5f18ba39dc259dbb741dea4931e1a6af43d2f21bb8274bca4  cases.js
+cdc5a18d1bc0dd0aa86c7b6173949615a007fe439bdd7f907ff481b9b29aeeee  core.js
+31b2978ac30031189abb2750b94e9e2c99bd99509d3f10f55b280536dfee326d  core.test.cjs
+f4e7b82cfe9d9585610828697e2e20f876bcbc3a9f373042d205f9ad208fb742  index.html

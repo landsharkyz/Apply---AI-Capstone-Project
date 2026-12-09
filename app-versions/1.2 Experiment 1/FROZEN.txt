@@ -1,0 +1,9 @@
+Apply 1.2 Experiment 1, frozen 2026-11-30 15:39 PST
+One change: Claude returns exact edits, and code applies those that match once. All 13 Baseline prompts and cases.js are identical to 1.1.1. Experiment prompts differ from the Baseline's only in how changes are returned.
+
+59/59 code checks passed
+e758f0a3c5554103f5d5c9e3abd898f0a4b3e1eacf884e8b16fc25bfe277baff  app.js
+8448ee35b22e1507bf668c7ee79955e7035213bed16390d896adc2ae3127fab4  cases.js
+7ff5e57f10fb1814b527cb9741c92797d58188a6a2b1b99eeae529b03c645bee  core.js
+c03a563b8e73c4e433eb0148dfb3eacfaff9c61d5584719ff92cdc42b5a792d3  core.test.cjs
+f4e7b82cfe9d9585610828697e2e20f876bcbc3a9f373042d205f9ad208fb742  index.html

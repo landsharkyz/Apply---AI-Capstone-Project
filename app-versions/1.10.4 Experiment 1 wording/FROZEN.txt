@@ -1,0 +1,2 @@
+Build 1.10.4 Experiment 1 wording, frozen 2026-12-09.
+Screens only (app.js): Experiment 1 is now described as exact find-and-replace edits that Claude is asked, but not forced, to keep small (code limits only exact matching, not size). Engine identical to 1.10.3. 72/72 and 14/14 checks pass.

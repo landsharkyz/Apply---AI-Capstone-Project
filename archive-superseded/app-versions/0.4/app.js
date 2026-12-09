@@ -1,0 +1,576 @@
+// Apply: screens, saving, uploads, and the connection to Claude.
+{
+  "use strict";
+  const C = window.Core, T = window.Cases;
+  const BUILD = "0.4 (before baseline freeze)";
+  const MODEL = "claude-opus-5-5"; // chosen in proposal v04; each log records whether it answered
+  const PDF = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/";
+  const MAMMOTH = "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js";
+
+  // ---------- Small helpers ----------
+  const $ = (id) => document.getElementById(id);
+  function h(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else if (k === "value" || k === "checked") e[k] = v;
+      else e.setAttribute(k, v === true ? "" : v);
+    }
+    kids.flat(9).forEach((c) => c !== null && c !== undefined && c !== false && e.append(c)); // strings become text, never HTML
+    return e;
+  }
+  const btn = (label, onclick, cls, extra) => h("button", { type: "button", class: cls, onclick, ...(extra || {}) }, label);
+  const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+  const when = (t) => new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const lines = (a) => (a || []).join("\n");
+  const fromLines = (t) => t.split("\n").map((x) => x.trim()).filter(Boolean);
+  function field(label, value, set, o = {}) {
+    const el = h(o.area ? "textarea" : "input", { value: value || "", type: o.area ? null : o.type || "text", rows: o.rows, class: o.cls, placeholder: o.placeholder, oninput: () => { set(el.value); if (o.after) o.after(); } });
+    return h("label", { class: o.wrap }, label, el);
+  }
+  function twoStep(label, ask, act, cls) { // asks once more inside the button itself
+    let armed = false, timer;
+    const b = btn(label, () => {
+      if (!armed) { armed = true; b.textContent = ask; timer = setTimeout(() => { armed = false; b.textContent = label; }, 5000); return; }
+      clearTimeout(timer); act();
+    }, cls);
+    return b;
+  }
+
+  // ---------- Saving ----------
+  let col = null, mode = "opening", sample = null, downloads = null;
+  const items = new Map(), queue = new Map();
+  let writing = false, saveError = "", failed = [], paused = false, retries = 0;
+  const TAB = id();
+  function saveText() {
+    $("save").textContent = mode === "opening" ? "Opening…" : mode === "failed" ? "Not loaded" : paused ? "Saving paused" : mode === "memory" ? "Not being saved" : saveError ? "Not saved" : queue.size || writing ? "Saving…" : "Saved";
+  }
+  function put(key, obj) { items.set(key, obj); queue.set(key, "set"); schedule(); }
+  function drop(key) { items.delete(key); queue.set(key, "delete"); schedule(); }
+  let timer;
+  function schedule() { saveText(); clearTimeout(timer); timer = setTimeout(flush, 700); }
+  async function flush() {
+    if (mode !== "cloud") { if (mode === "memory") queue.clear(); return saveText(); }
+    if (writing || paused) return;
+    writing = true; saveText();
+    const stuck = new Map();
+    while (queue.size && !paused) {
+      const [key, op] = queue.entries().next().value;
+      queue.delete(key);
+      try {
+        if (op === "delete") await col.doc(key).delete();
+        else if (items.has(key)) await col.doc(key).set(copy(items.get(key)));
+      } catch (e) { stuck.set(key, { op, code: (e && e.code) || "unknown" }); } // keep going, so one bad record can't hold up the rest
+    }
+    stuck.forEach((x, key) => { if (!queue.has(key)) queue.set(key, x.op); });
+    const had = saveError;
+    failed = [...stuck.keys()]; saveError = stuck.size ? [...stuck.values()][0].code : "";
+    if (had || saveError) banner();
+    writing = false; saveText();
+    if (!stuck.size) retries = 0;
+    else if (saveError === "unavailable" && retries < 2) { retries++; setTimeout(flush, 5000 * retries); }
+  }
+  const nameOf = (key) => { const x = items.get(key) || items.get("mat-" + key.split("-")[1]) || {}; return x.name || x.where || key; };
+  // Only one open copy may save. Opening Apply again pauses the earlier copy.
+  async function claim(sess) { paused = false; await sess.set({ k: "session", tab: TAB, at: Date.now() }); }
+  async function watch() {
+    const sess = col.doc("session");
+    try {
+      await claim(sess);
+      if (sess.onSnapshot && !watch.on) {
+        watch.on = true;
+        sess.onSnapshot((s) => { const d = s.exists && s.data(); if (d && d.tab !== TAB && !s.metadata.fromCache && !paused) { paused = true; banner(); saveText(); } }, () => {});
+      }
+    } catch (e) { /* the warning is a convenience; saving still works without it */ }
+  }
+  async function takeOver() {
+    $("banner").replaceChildren(); queue.clear(); items.clear();
+    await load();
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+  const all = (k) => [...items.values()].filter((x) => x.k === k);
+  const apps = () => all("app").sort((a, b) => a.created - b.created);
+  const mats = () => all("mat").sort((a, b) => b.added - a.added);
+  const runs = () => all("run").sort((a, b) => b.at - a.at);
+  const bib = () => (items.get("zotero") || { entries: [] }).entries;
+  // A long document is stored in pieces, because one saved record has a size limit.
+  const matText = (m) => Array.from({ length: m.parts }, (_, i) => (items.get(`txt-${m.id}-${i}`) || {}).text || "").join("");
+  const docs = () => mats().map((m) => ({ ...m, text: matText(m) }));
+  function saveMat(m, text) {
+    const old = m.parts || 0, n = Math.max(1, Math.ceil(text.length / 60000));
+    for (let i = 0; i < n; i++) put(`txt-${m.id}-${i}`, { k: "txt", text: text.slice(i * 60000, (i + 1) * 60000) });
+    for (let i = n; i < old; i++) drop(`txt-${m.id}-${i}`);
+    m.parts = n; put("mat-" + m.id, m);
+  }
+  async function open() {
+    const use = async (n) => { try { return window.claude ? await window.claude.use(n) : null; } catch (e) { return null; } };
+    const [db, user, s, d] = await Promise.all([use("db"), use("user"), use("sample"), use("downloads")]);
+    sample = s; downloads = d;
+    const uid = user ? await user.id() : null;
+    if (db && uid) { col = db.collection("data/users/" + uid); await load(); }
+    else { mode = "memory"; banner(); saveText(); draw(); }
+  }
+  async function load() {
+    mode = "opening"; saveText();
+    try {
+      const snap = await Promise.race([col.get(), new Promise((_, no) => setTimeout(() => no({ code: "timeout" }), 15000))]);
+      snap.docs.forEach((x) => { if (x.id !== "session") items.set(x.id, copy(x.data())); });
+      mode = "cloud"; saveError = "";
+      await watch();
+    } catch (e) { mode = "failed"; saveError = (e && e.code) || "unknown"; }
+    if (!curApp()) ui.app = (apps()[0] || {}).id || null;
+    banner(); saveText(); draw();
+  }
+  function banner() {
+    const b = [];
+    if (paused) b.push(h("div", { class: "note warn" }, h("p", {}, "Apply was opened somewhere else, so saving is paused here to protect your newer work. Changes made here after this message aren't saved. Copy them first if you need them."), h("div", { class: "row" }, btn("Load the newest work here", takeOver, "main"), btn("Download backup", backup))));
+    else if (mode === "memory") b.push(h("div", { class: "note warn" }, h("p", {}, "Your work can't be saved here right now", saveError ? ` (${saveError})` : "", ". Download a backup before you close this page."), btn("Download backup", backup)));
+    else if (saveError && mode === "cloud") b.push(h("div", { class: "note warn" }, h("p", {}, saveError === "quota_exceeded" ? "Storage is full. Delete old logs or materials, then try again." : `Not saved: ${failed.map(nameOf).join(", ")}. It is still on this page.${saveError === "invalid_argument" ? " It may be too large." : " Everything else was saved."}`, ` (${saveError})`), h("div", { class: "row" }, btn("Try saving again", flush), btn("Download backup", backup))));
+    if (mode !== "opening" && !sample) b.push(h("div", { class: "note" }, h("p", {}, "Claude isn't available in this view. You can still write and run the code checks.")));
+    $("banner").replaceChildren(...b);
+  }
+
+  // ---------- Claude ----------
+  let busy = null;
+  const ERR = { not_granted: "You haven't allowed this page to use Claude.", rate_limited: "You've reached a usage limit. Wait, then try again.", refused: "Claude declined this request.", session_expired: "Sign in to Claude again.", cancelled: "Stopped.", prompt_too_large: "This text is too long for one request.", sampling_disabled: "Claude isn't available for this account.", upstream_error: "The connection to Claude failed. Try again." };
+  const errText = (e) => (e && (ERR[e.code] || e.message)) || "Something went wrong.";
+  async function ask(prompt) {
+    if (!sample) throw { code: "unavailable", message: "Claude isn't available in this view." };
+    const start = Date.now();
+    const r = await sample(prompt, { model: MODEL, modelTier: "default", cache: false, fast: false, signal: busy && busy.ctl.signal });
+    return { text: r.text, truncated: r.truncated, modelAsked: MODEL, modelAnswered: r.modelApplied || "not " + MODEL + "; tier: " + r.modelTierApplied, seconds: Math.round((Date.now() - start) / 100) / 10 };
+  }
+  async function record(kind, info, work) {
+    const run = { k: "run", id: id(), at: Date.now(), kind, build: BUILD, events: [], ...info };
+    const log = (step, data) => run.events.push({ step, at: Date.now(), data: copy(data || {}) });
+    try { run.result = await work(log); }
+    catch (e) { run.result = { type: "failed", text: errText(e), code: (e && e.code) || "error" }; log("failed", { code: run.result.code, message: String((e && e.message) || "") }); }
+    put("run-" + run.id, run);
+    return run;
+  }
+  async function working(label, f) {
+    if (busy) return;
+    busy = { label, ctl: new AbortController() }; draw();
+    try { await f(); } finally { busy = null; draw(); }
+  }
+  const busyNote = () => busy && h("div", { class: "note row", role: "status" }, h("span", { class: "grow", id: "busy-label" }, busy.label), btn("Stop", () => busy.ctl.abort()));
+
+  // ---------- Files out ----------
+  async function saveFile(filename, data) {
+    if (downloads) { try { await downloads.save({ filename, data }); return; } catch (e) { /* declined or unavailable: offer copying */ } }
+    ui.copyOut = { filename, data }; draw();
+  }
+  const backup = () => saveFile(`apply-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ format: "apply-backup-1", build: BUILD, savedAt: new Date().toISOString(), items: Object.fromEntries(items) }, null, 1));
+  function readBackup(text) {
+    const b = JSON.parse(text);
+    if (b.format !== "apply-backup-1" || !b.items || typeof b.items !== "object") throw new Error("This isn't an Apply backup.");
+    const good = Object.entries(b.items).filter(([k, v]) => /^[\w.-]{1,80}$/.test(k) && v && ["app", "mat", "txt", "run", "set", "zotero"].includes(v.k));
+    if (!good.length) throw new Error("This backup is empty.");
+    return good;
+  }
+
+  // ---------- Files in ----------
+  const script = (src) => new Promise((ok, no) => { const s = h("script", { src }); s.onload = ok; s.onerror = () => no(new Error("The file reader couldn't load.")); document.head.append(s); });
+  async function readPdf(buf) {
+    const lib = await import(PDF + "pdf.min.mjs");
+    await import(PDF + "pdf.worker.min.mjs"); // runs on the page, so no separate worker is needed
+    const pdf = await lib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+    const pages = [];
+    let empty = 0;
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const c = await (await pdf.getPage(i)).getTextContent();
+      let out = "", y = null, ht = 0;
+      c.items.forEach((x) => {
+        if (x.str === undefined) return;
+        const ny = x.transform[5];
+        if (y !== null && Math.abs(ny - y) > 2) out += Math.abs(ny - y) > Math.max(ht, 8) * 1.9 ? "\n\n" : "\n";
+        out += x.str; if (x.hasEOL && !x.str) out += ""; y = ny; ht = x.height || ht;
+      });
+      out = out.replace(/(\p{L})-\n(\p{Ll})/gu, "$1$2").replace(/([^\n])\n(?!\n)/g, "$1 ").replace(/[ \t]+/g, " ").trim();
+      if (C.words(out) < 3) empty++;
+      pages.push(out);
+    }
+    const text = pages.join("\n\n").trim();
+    const warn = C.words(text) < 5 ? "No readable text was found. This may be a scanned PDF. Nothing was saved. Paste the text instead." : empty ? `${empty} of ${pdf.numPages} pages had little or no readable text.` : "";
+    return { text: C.words(text) < 5 ? "" : text, warn };
+  }
+  async function readFile(f) {
+    if (f.size > 20 * 1024 * 1024) throw new Error("This file is over 20 MB.");
+    if (/\.pdf$/i.test(f.name)) return readPdf(await f.arrayBuffer());
+    if (/\.docx$/i.test(f.name)) {
+      if (!window.mammoth) await script(MAMMOTH);
+      const text = (await window.mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() })).value.trim();
+      return { text, warn: C.words(text) < 5 ? "No readable text was found. Nothing was saved." : "" };
+    }
+    if (/\.(txt|md|markdown)$/i.test(f.name)) return { text: (await f.text()).trim(), warn: "" };
+    throw new Error("Use PDF, Word (.docx), or text files.");
+  }
+
+  // ---------- Screens ----------
+  const ui = { tab: "write", app: null, sec: 0, draft: null, msg: "", seg: null, copyOut: null, run: null, hits: null, restore: null, edit: null, reviewMsg: "", ver: null, set: null, judge: null, answers: {}, hintText: "", hintShown: false };
+  const TABS = { write: "Write", materials: "My materials", tests: "Tests", logs: "Behind the scenes", backup: "Backup" };
+  function draw() {
+    $("tabs").replaceChildren(...Object.entries(TABS).map(([k, v]) => btn(v, () => { ui.tab = k; ui.msg = ""; draw(); }, null, { role: "tab", "aria-selected": String(ui.tab === k) })));
+    if (mode === "failed") return $("main").replaceChildren(h("h2", {}, "Your work couldn't be loaded"), h("p", {}, `It should still be stored. (${saveError})`), h("div", { class: "row" }, btn("Try again", load, "main"), btn("Continue without saving", () => { mode = "memory"; banner(); saveText(); draw(); })));
+    const place = remember();
+    $("main").replaceChildren(...[busyNote(), ui.msg && h("div", { class: "note", role: "status" }, h("p", {}, ui.msg)), ui.copyOut && copyPanel(), ...[screens[ui.tab]()].flat(9)].filter(Boolean));
+    restore(place);
+  }
+  // A redraw keeps the cursor, scroll position, and open sections.
+  const keyOf = (e) => e.tagName + "|" + (e.id || e.getAttribute("aria-label") || (e.closest("label") && e.closest("label").firstChild.textContent) || e.name || (["BUTTON", "SUMMARY"].includes(e.tagName) ? e.textContent : ""));
+  function keyed(sel) { const n = {}, out = new Map(); $("main").querySelectorAll(sel).forEach((e) => { const k = keyOf(e); n[k] = (n[k] || 0) + 1; out.set(k + "#" + n[k], e); }); return out; }
+  const FIELDS = "input,textarea,select,button,summary";
+  const view = () => [ui.tab, ui.app, ui.sec, ui.run, ui.judge].join("/");
+  function remember() {
+    const a = document.activeElement, p = { view: draw.view, y: scrollY, open: [...keyed("summary")].filter(([, e]) => e.parentElement.open).map(([k]) => k) };
+    if (a && $("main").contains(a)) { for (const [k, e] of keyed(FIELDS)) if (e === a) p.focus = k; try { p.sel = [a.selectionStart, a.selectionEnd, a.scrollTop]; } catch (e) { /* this field has no cursor */ } }
+    draw.view = view();
+    return p;
+  }
+  function restore(p) {
+    if (p.view !== view()) return;
+    const s = keyed("summary");
+    p.open.forEach((k) => { if (s.get(k)) s.get(k).parentElement.open = true; });
+    const f = p.focus && keyed(FIELDS).get(p.focus);
+    if (f) { f.focus({ preventScroll: true }); if (p.sel && typeof p.sel[0] === "number") { try { f.setSelectionRange(p.sel[0], p.sel[1]); f.scrollTop = p.sel[2]; } catch (e) { /* no cursor */ } } }
+    scrollTo(0, p.y);
+  }
+  function copyPanel() {
+    const t = h("textarea", { rows: 6, readonly: true, value: ui.copyOut.data });
+    return h("div", { class: "note" }, h("p", {}, `Copy this and save it as ${ui.copyOut.filename}.`), t, h("div", { class: "row" },
+      btn("Copy", async () => { try { await navigator.clipboard.writeText(ui.copyOut.data); ui.msg = "Copied."; } catch (e) { t.select(); return; } draw(); }, "main"), btn("Close", () => { ui.copyOut = null; draw(); })));
+  }
+  const curApp = () => items.get("app-" + ui.app);
+  const saveApp = () => put("app-" + ui.app, curApp());
+  const newSection = () => ({ id: id(), title: "Statement", instructions: "", min: "", max: "", terms: [], claims: [], mode: "direct", direct: "", qa: [], template: [], from: { guidelines: true, interview: true, materials: true } });
+  function newApp(name) {
+    const a = { k: "app", id: id(), created: Date.now(), name, deadline: "", sections: [newSection()] };
+    put("app-" + a.id, a); ui.app = a.id; ui.sec = 0; draw();
+  }
+  const checkList = (cs) => h("ul", { class: "checks" }, cs.map((c) => h("li", {}, h("strong", { class: c.ok === false ? "bad" : c.ok ? "ok" : "soft" }, c.ok === false ? "Check: " : c.ok ? "OK: " : "Note: "), c.label, ". ", c.detail)));
+
+  function screenWrite() {
+    const a = curApp();
+    if (!a) return [h("h2", {}, "Start an application"), h("p", {}, "Add your materials first if you want interview questions based on your work."), h("div", { class: "row" }, btn("New application", () => newApp("de Karman Fellowship"), "main"))];
+    const s = a.sections[Math.min(ui.sec, a.sections.length - 1)];
+    const status = (x) => (x.final ? "final draft" : x.proposal ? "to review" : C.sourceParts(x).length ? "started" : "empty");
+    const pick = h("select", { onchange: (e) => { ui.app = e.target.value; ui.sec = 0; ui.seg = null; draw(); } }, apps().map((x) => h("option", { value: x.id, selected: x.id === a.id }, x.name || "Untitled")));
+    return [
+      h("div", { class: "row" }, h("label", { class: "grow" }, "Application", pick), btn("New application", () => newApp("New application"))),
+      h("div", { class: "row" }, a.sections.map((x, i) => btn(`${x.title || "Untitled"} (${status(x)})`, () => { ui.sec = i; ui.seg = null; draw(); }, null, { "aria-pressed": String(x === s) })), btn("Add section", () => { a.sections.push(newSection()); ui.sec = a.sections.length - 1; saveApp(); draw(); }, "quiet")),
+      h("div", { class: "desk" }, h("div", {}, writer(a, s), review(a, s), finalDraft(a, s)), side(a, s)),
+    ];
+  }
+  function side(a, s) {
+    const save = saveApp;
+    const conflict = h("div", {});
+    const recheck = () => { const p = C.limitProblems(s); conflict.replaceChildren(...p.map((x) => h("p", { class: "bad" }, x))); };
+    recheck();
+    const hits = h("div", {});
+    const q = h("input", { type: "search", "aria-label": "Search my materials", placeholder: "Search my materials", value: ui.hintText || "", oninput: () => (ui.hintText = q.value) });
+    const find = () => { ui.hintShown = true; const r = C.search(docs(), q.value, 4); hits.replaceChildren(...(r.length ? r.map((p) => h("div", { class: "note" }, h("p", {}, "“" + p.text + "”"), h("p", { class: "soft" }, [p.name, p.date].filter(Boolean).join(", ")))) : [h("p", { class: "soft" }, "No matches.")])); };
+    if (ui.hintShown && q.value) find();
+    return h("aside", { class: "side" },
+      h("h3", {}, "Section rules"),
+      field("Section name", s.title, (v) => { s.title = v; save(); }),
+      field("Funder's instructions", s.instructions, (v) => { s.instructions = v; save(); recheck(); }, { area: true, rows: 4 }),
+      h("div", { class: "row" }, field("Minimum words", s.min, (v) => { s.min = v; save(); recheck(); }, { wrap: "grow", type: "number" }), field("Maximum words", s.max, (v) => { s.max = v; save(); recheck(); }, { wrap: "grow", type: "number" })),
+      conflict,
+      field("Protected terms, one per line", lines(s.terms), (v) => { s.terms = fromLines(v); save(); }, { area: true, rows: 3 }),
+      field("Claims that must survive, one per line", lines(s.claims), (v) => { s.claims = fromLines(v); save(); }, { area: true, rows: 4 }),
+      h("details", {}, h("summary", {}, "Hints: search my own words"), h("div", { class: "row" }, q, btn("Search", find)), hits),
+      h("details", {}, h("summary", {}, "Application details"), field("Name", a.name, (v) => { a.name = v; save(); }), field("Deadline", a.deadline, (v) => { a.deadline = v; save(); }),
+        h("div", { class: "row" }, twoStep("Delete this section", "Press again to delete", () => { if (a.sections.length > 1) { a.sections.splice(a.sections.indexOf(s), 1); ui.sec = 0; save(); } else ui.msg = "An application needs at least one section."; draw(); }, "quiet"),
+          twoStep("Delete application", "Press again to delete", () => { drop("app-" + a.id); ui.app = (apps()[0] || {}).id || null; draw(); }, "quiet"))));
+  }
+  function writer(a, s) {
+    const save = saveApp, count = h("span", { class: "soft" });
+    const recount = () => { const n = C.words(C.sourceText(C.sourceParts(s))); count.textContent = `${n} words${s.max ? ` of ${s.max}` : ""}`; };
+    recount();
+    const modes = { direct: "Write directly", madlibs: "Madlibs", interview: "Interview" };
+    let body;
+    if (s.mode === "direct") body = h("div", {}, field("Your text", s.direct, (v) => { s.direct = v; save(); }, { area: true, cls: "page", after: recount }));
+    else if (s.mode === "madlibs") body = h("div", {}, templateMaker(a, s), (s.template || []).length ? h("p", { class: "soft" }, "Fill in the blanks. Edit, reorder, or delete any sentence; two underscores make a blank. Template words are counted separately from yours.") : null,
+      (s.template || []).map((t, i) => {
+        const pieces = t.text.split(/_{2,}/);
+        t.answers = t.answers || [];
+        const move = (d) => { const j = i + d; if (j < 0 || j >= s.template.length) return; [s.template[i], s.template[j]] = [s.template[j], s.template[i]]; save(); draw(); };
+        const edit = h("textarea", { rows: 2, value: t.text, "aria-label": "Edit sentence " + (i + 1), oninput: (e) => { t.text = e.target.value; save(); }, onchange: () => draw() });
+        return h("div", {}, h("div", { class: "line" }, pieces.map((p, k) => [p, k < pieces.length - 1 && h("input", { value: t.answers[k] || "", "aria-label": `Sentence ${i + 1}, blank ${k + 1}`, oninput: (e) => { while (t.answers.length <= k) t.answers.push(""); t.answers[k] = e.target.value; save(); recount(); } })])),
+          h("details", {}, h("summary", {}, "Change this sentence"), edit, h("div", { class: "row" }, btn("Move up", () => move(-1)), btn("Move down", () => move(1)), twoStep("Delete", "Press again to delete", () => { s.template.splice(i, 1); save(); draw(); }))));
+      }), btn("Add my own sentence", () => { s.template.push({ text: "New sentence with a __.", answers: [] }); save(); draw(); }));
+    else {
+      const last = s.qa[s.qa.length - 1];
+      body = h("div", {}, s.qa.length ? null : h("p", {}, mats().length ? "Apply asks one question at a time, based on your materials." : "Add materials first so the questions can be about your work."),
+        s.qa.map((x, i) => h("div", {}, field(x.q, x.a, (v) => { x.a = v; save(); }, { area: true, rows: 4, cls: "page", after: recount }),
+          (x.badQuotes || []).length ? h("p", { class: "bad" }, "Not found in your materials: “" + x.badQuotes.join("”; “") + "”. Claude may have made up this quotation.") : null,
+          x.basis && x.basis.length ? h("details", {}, h("summary", {}, "What this question is based on"), x.basis.map((p) => h("div", { class: "note" }, h("p", {}, "“" + p.text + "”"), h("p", { class: "soft" }, [p.name, p.date].filter(Boolean).join(", "))))) : null,
+          twoStep("Remove question and answer", "Press again to remove", () => { s.qa.splice(i, 1); save(); draw(); }, "quiet"))),
+        h("div", { class: "row" }, btn(s.qa.length ? "Next question" : "Ask me a question", () => { if (last && !last.a.trim()) { ui.msg = "Answer the last question first, or remove it."; draw(); return; } question(a, s); }, "main", { disabled: !!busy || !sample })));
+    }
+    return h("section", {}, h("h2", {}, s.title || "Untitled section"), h("div", { class: "row" }, Object.entries(modes).map(([k, v]) => btn(v, () => { s.mode = k; save(); draw(); }, null, { "aria-pressed": String(s.mode === k) }))), body,
+      h("div", { class: "row" }, btn("Suggest changes", () => suggest(a, s), "main", { disabled: !!busy || !sample }), btn("Use my text as it is", () => makeFinal(s, null)), count),
+      h("p", { class: "soft" }, "Your text above is never changed by Apply."));
+  }
+  function templateMaker(a, s) {
+    const from = (s.from = s.from || { guidelines: true, interview: true, materials: true }), answered = (s.qa || []).filter((x) => (x.a || "").trim()).length, n = mats().length;
+    const tick = (k, label, has) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!from[k], onchange: (e) => { from[k] = e.target.checked; saveApp(); } }), label + (has ? "" : " (nothing there yet)"));
+    const p = s.newTemplate, filled = (s.template || []).some((t) => (t.answers || []).some((x) => (x || "").trim()));
+    const take = () => {
+      if ((s.template || []).length) s.oldTemplates = [{ at: Date.now(), template: s.template }, ...(s.oldTemplates || [])].slice(0, 5);
+      s.template = p.sentences.map((text) => ({ text, answers: [] })); s.newTemplate = null; saveApp(); draw();
+    };
+    return h("div", {}, h("div", { class: "note" }, h("strong", {}, "Make a template from"),
+        tick("guidelines", "The funder's instructions", (s.instructions || "").trim()), tick("interview", `My interview answers (${answered})`, answered), tick("materials", `My materials (${n})`, n),
+        h("div", { class: "row" }, btn((s.template || []).length || p ? "Make a different template" : "Make a template", () => makeTemplate(a, s), p || (s.template || []).length ? null : "main", { disabled: !!busy || !sample })),
+        h("p", { class: "soft" }, "Apply writes the sentence shapes and may reuse your exact key terms. Your ideas go in the blanks.")),
+      p ? h("div", { class: "note" }, h("strong", {}, "New template"), p.problems.length ? h("div", {}, p.problems.map((x) => h("p", { class: "bad" }, x))) : null,
+        h("ol", { class: "page" }, p.sentences.map((x) => h("li", {}, x))),
+        h("p", { class: "soft" }, `Based on: ${[p.used.guidelines && "funder's instructions", p.used.interview && "interview", ...p.used.materials].filter(Boolean).join(", ")}. ${p.terms.length ? "Your terms reused: " + p.terms.join(", ") + "." : "None of your terms reused."}`),
+        h("div", { class: "row" }, filled ? twoStep("Use this template", "Press again; your filled template is kept below", take, "main") : btn("Use this template", take, "main"), btn("Don't use it", () => { s.newTemplate = null; saveApp(); draw(); }))) : null,
+      (s.oldTemplates || []).length ? h("details", {}, h("summary", {}, "Earlier templates and answers"), s.oldTemplates.map((o, i) => h("div", {}, h("p", { class: "soft" }, when(o.at)), h("pre", {}, C.sourceText(C.sourceParts({ mode: "madlibs", template: o.template }))), btn("Bring back", () => { const cur = s.template; s.oldTemplates.splice(i, 1); if (cur.length) s.oldTemplates.unshift({ at: Date.now(), template: cur }); s.template = o.template; saveApp(); draw(); })))) : null);
+  }
+  const makeTemplate = (a, s) => working("Making a template from the sources you ticked…", async () => {
+    const section = copy(s), previous = (s.newTemplate ? s.newTemplate.sentences : (s.template || []).map((t) => t.text));
+    const run = await record("template", { version: "baseline", where: `${a.name}: ${s.title}` }, (log) => C.generateTemplate({ section, docs: docs(), from: section.from, previous, ask, log }));
+    const r = run.result;
+    if (r.type === "template") { s.newTemplate = r; put("app-" + a.id, a); ui.msg = ""; } else ui.msg = r.text;
+  });
+  const question = (a, s) => working("Reading your materials and thinking of a question…", async () => {
+    const section = copy(s);
+    const run = await record("question", { version: "baseline", where: `${a.name}: ${s.title}` }, (log) => C.nextQuestion({ section, docs: docs(), version: "baseline", ask, log }));
+    const r = run.result;
+    if (r.type === "question") { s.qa.push({ q: r.text, a: "", basis: r.basis, badQuotes: r.badQuotes || [] }); put("app-" + a.id, a); ui.msg = ""; } else ui.msg = r.text;
+  });
+  const suggest = (a, s) => working("Working on suggested changes. Your text stays as it is…", async () => {
+    const section = copy(s), parts = C.sourceParts(section);
+    const run = await record("assemble", { version: "baseline", where: `${a.name}: ${s.title}` }, (log) => C.assemble({ section, docs: docs(), bib: bib(), version: "baseline", ask, log }));
+    const r = run.result;
+    ui.msg = "";
+    if (r.type === "draft") { s.proposal = { ...r, parts, mode: section.mode, runId: run.id, decisions: C.changes(r.segs).map(() => null) }; ui.seg = null; ui.edit = null; put("app-" + a.id, a); }
+    else ui.msg = (r.type === "ask" ? "Apply needs your answer: " : "") + r.text;
+  });
+  function review(a, s) {
+    const p = s.proposal;
+    if (!p) return null;
+    const ch = C.changes(p.segs), left = p.decisions.filter((d) => d === null).length, stale = C.sourceText(C.sourceParts(s)) !== p.source;
+    const risk = ch.map((_, k) => C.riskOf(p, k, s)), n = (f) => p.decisions.filter(f).length;
+    const decide = (v) => { p.undo = null; p.decisions[ui.seg] = v; ui.edit = null; const next = p.decisions.indexOf(null, ui.seg); ui.seg = next >= 0 ? next : p.decisions.indexOf(null) >= 0 ? p.decisions.indexOf(null) : null; saveApp(); draw(); };
+    const many = (d, msg) => { p.undo = p.decisions.slice(); p.decisions = d; ui.seg = d.indexOf(null) >= 0 ? d.indexOf(null) : null; ui.edit = null; ui.reviewMsg = msg; saveApp(); draw(); };
+    const menu = (k) => {
+      const g = ch[k], why = risk[k].length ? h("span", { class: "bad" }, "Look closely. " + risk[k].join(". ") + ".") : null;
+      if (ui.edit !== null) {
+        const t = h("textarea", { id: "edit-change", rows: 3, value: ui.edit, "aria-label": "Your wording", oninput: () => (ui.edit = t.value) });
+        return h("span", { class: "pop" }, t, h("span", { class: "row" }, btn("Use my wording", () => decide({ edit: ui.edit }), "main"), btn("Cancel", () => { ui.edit = null; draw(); })));
+      }
+      return h("span", { class: "pop", role: "group", "aria-label": `Change ${k + 1} of ${ch.length}` }, why, h("span", { class: "row" },
+        btn("Accept", () => decide(true), "main", { id: "accept-change" }), btn("Keep mine", () => decide(false)), btn("Edit", () => { ui.edit = g.ins; draw(); const e = $("edit-change"); if (e) e.focus(); }),
+        p.decisions[k] !== null ? btn("Undecide", () => { p.decisions[k] = null; saveApp(); draw(); }, "quiet") : null, btn("Close", () => { ui.seg = null; ui.edit = null; draw(); }, "quiet")));
+    };
+    let i = -1;
+    const sheet = h("div", { class: "sheet page", onkeydown: (e) => { if (e.key === "Escape" && ui.seg !== null) { ui.seg = null; ui.edit = null; draw(); } } }, p.segs.map((g) => {
+      if (g.eq) return g.text;
+      const k = ++i, d = p.decisions[k], own = d && typeof d.edit === "string", state = d === true ? "Accepted" : own ? "Your wording" : d === false ? "Kept yours" : "Not decided";
+      const shown = d === true ? (g.ins ? h("ins", {}, g.ins) : null) : own ? d.edit : d === false ? g.del : [g.del ? h("del", {}, g.del) : null, g.ins ? h("ins", {}, g.ins) : null];
+      const blank = (d === true && !g.ins.trim()) || (d === false && !g.del.trim()) || (own && !d.edit.trim());
+      return [h("button", { type: "button", id: "change-" + k, "data-s": d === null ? "open" : d === false ? "no" : "yes", "data-risk": risk[k].length && d === null ? "1" : null, class: ui.seg === k ? "sel change" : "change", "aria-expanded": String(ui.seg === k), "aria-label": `Change ${k + 1}. Yours: “${g.del.trim() || "nothing"}”. Suggested: “${g.ins.trim() || "remove"}”. ${state}.${risk[k].length ? " Look closely." : ""}`, onclick: () => { ui.seg = ui.seg === k ? null : k; ui.edit = null; draw(); } }, shown, blank ? "·" : null), ui.seg === k ? menu(k) : null];
+    }));
+    const risky = n((d) => d === null) ? p.decisions.filter((d, k) => d === null && risk[k].length).length : 0;
+    return h("section", {}, h("h2", { style: "margin-top:36px" }, "Review suggested changes"),
+      stale && h("div", { class: "note warn" }, h("p", {}, "You changed your text after these suggestions. Ask for new suggestions, or restore the earlier text.")),
+      p.problems.length ? h("div", { class: "note warn" }, h("p", {}, "Apply tried twice and couldn't fix this. What should change, or what can be cut?"), p.problems.map((x) => h("p", {}, x))) : null,
+      h("p", { class: "soft" }, `${ch.length} changes: ${n((d) => d === true)} accepted, ${n((d) => d === false)} kept yours, ${n((d) => d && typeof d.edit === "string")} in your wording, ${left} left${risky ? ` (${risky} to look at closely)` : ""}. Click a marked change to decide. A sentence that changed a lot is one change. Approve all takes only small wording and grammar changes, and can't judge meaning. Blue is suggested, red would be removed, and a red outline means look closely.`),
+      h("div", { class: "row" }, btn("Approve all", () => { const r = C.approveAll(p, s); many(r.decisions, r.left ? `${r.accepted} accepted. ${r.left} need a closer look, so they were left for you.` : `${r.accepted} accepted.`); }, "main", { disabled: !left || stale }),
+        btn("Keep mine for the rest", () => many(p.decisions.map((d) => (d === null ? false : d)), "The rest stay as you wrote them."), null, { disabled: !left }),
+        p.undo ? btn("Undo", () => { p.decisions = p.undo; p.undo = null; ui.reviewMsg = ""; saveApp(); draw(); }) : null, p.undo && ui.reviewMsg ? h("span", { role: "status" }, ui.reviewMsg) : null), sheet,
+      h("div", { class: "row" }, btn("Make final draft", () => makeFinal(s, p), "main", { disabled: left > 0 || stale }), twoStep("Discard suggestions", "Press again to discard", () => { s.proposal = null; saveApp(); draw(); }, "quiet")));
+  }
+  function makeFinal(s, p) {
+    const parts = p ? p.parts : C.sourceParts(s), source = C.sourceText(parts), reviewed = p ? C.applyDecisions(p.segs, p.decisions) : source;
+    if (!reviewed.trim()) { ui.msg = "There is no text yet."; return draw(); }
+    if (s.final) s.oldFinals = [{ at: Date.now(), text: s.final.text }, ...(s.oldFinals || [])].slice(0, 5);
+    s.final = { at: Date.now(), text: reviewed, reviewed: p ? C.withoutEdits(p.segs, p.decisions) : source, parts, mode: p ? p.mode : s.mode, log: p ? C.changes(p.segs).map((g, i) => ({ before: g.del, after: g.ins, accepted: p.decisions[i] === true, mine: p.decisions[i] && typeof p.decisions[i].edit === "string" ? p.decisions[i].edit : undefined })) : [], claimsOk: {}, voice: "", submit: false };
+    const run = p && items.get("run-" + p.runId);
+    if (run) { run.events.push({ step: "my decisions", at: Date.now(), data: { accepted: p.decisions.filter((d) => d === true).length, rejected: p.decisions.filter((d) => d === false).length, edited: p.decisions.filter((d) => d && typeof d.edit === "string").length, changes: s.final.log } }, { step: "final checks", at: Date.now(), data: { checks: C.check(reviewed, s, bib(), source), ownership: C.ownership(parts, s.final.reviewed, reviewed) } }); put("run-" + run.id, run); }
+    s.proposal = null; saveApp(); ui.msg = "Final draft made. Your earlier text is still above."; draw();
+  }
+  function finalDraft(a, s) {
+    const f = s.final;
+    if (!f) return null;
+    const box = h("div", {});
+    const recheck = () => {
+      const o = C.ownership(f.parts, f.reviewed, f.text);
+      box.replaceChildren(checkList(C.check(f.text, s, bib(), C.sourceText(f.parts))), h("p", { class: "soft" }, `${o.percentMine ?? 0}% your words (${o.me}), ${o.template} template words, ${o.ai} AI words you approved. Citation checks cover author–year and [@key] citations, not footnotes.`));
+    };
+    recheck();
+    const logText = () => `Apply change log\n${a.name}: ${s.title}\n${when(f.at)}\n\n` + (f.log.length ? f.log.map((x, i) => `${i + 1}. ${x.mine !== undefined ? "MY WORDING: " + (x.mine.trim() || "(removed)") : x.accepted ? "ACCEPTED" : "KEPT MINE"}\n   Mine: ${x.before.trim() || "(nothing)"}\n   Suggested: ${x.after.trim() || "(remove)"}`).join("\n") : "No AI changes.");
+    return h("section", {}, h("h2", { style: "margin-top:36px" }, "Final draft"), field("You can edit this. Your edits count as your words.", f.text, (v) => { f.text = v; saveApp(); }, { area: true, cls: "page", after: recheck }), box,
+      (s.claims || []).length ? h("div", {}, h("h3", {}, "I confirm each claim is still here"), s.claims.map((c) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!f.claimsOk[c], onchange: (e) => { f.claimsOk[c] = e.target.checked; saveApp(); } }), c))) : null,
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!f.submit, onchange: (e) => { f.submit = e.target.checked; saveApp(); } }), "I would submit this section."),
+      h("div", { class: "row" }, btn("Copy text", async () => { try { await navigator.clipboard.writeText(f.text); ui.msg = "Copied."; draw(); } catch (e) { ui.copyOut = { filename: "draft.txt", data: f.text }; draw(); } }, "main"), btn("Download draft", () => saveFile("draft.txt", f.text)), btn("Download change log", () => saveFile("change-log.txt", logText()))),
+      (s.oldFinals || []).length ? h("details", {}, h("summary", {}, "Earlier final drafts"), s.oldFinals.map((x) => h("div", {}, h("p", { class: "soft" }, when(x.at)), h("pre", {}, x.text)))) : null);
+  }
+
+  function screenMaterials() {
+    const d = ui.draft;
+    const file = h("input", { type: "file", id: "upload", accept: ".pdf,.docx,.txt,.md", onchange: async () => {
+      const f = file.files[0];
+      if (!f) return;
+      ui.msg = `Reading ${f.name}…`; draw();
+      try {
+        const r = await readFile(f);
+        ui.msg = r.warn;
+        if (r.text) ui.draft = { id: id(), name: f.name, date: new Date(f.lastModified).toISOString().slice(0, 10), type: "paper", voice: false, text: r.text, isNew: true };
+      } catch (e) { ui.msg = `${f.name} couldn't be read. ${e.message || ""} Paste its text instead.`; }
+      draw();
+    } });
+    const zot = h("input", { type: "file", accept: ".bib,.csv,.txt", onchange: async () => {
+      const f = zot.files[0];
+      if (!f) return;
+      const entries = C.parseZotero(f.name, await f.text());
+      if (entries.length) { put("zotero", { k: "zotero", name: f.name, at: Date.now(), entries }); ui.msg = `${entries.length} sources loaded.`; } else ui.msg = "No sources were found. Your earlier list was kept. Use a BibTeX or CSV export from Zotero.";
+      draw();
+    } });
+    if (d) return [h("h2", {}, d.isNew ? "Check the text before saving" : "Edit material"), h("p", { class: "soft" }, "Fix headers, footnotes, or broken lines if they matter. A file's date can be wrong, so check it too."),
+      field("Name", d.name, (v) => (d.name = v)), h("div", { class: "row" }, field("Date written", d.date, (v) => (d.date = v), { type: "date", wrap: "grow" }),
+        h("label", { class: "grow" }, "Type", h("select", { onchange: (e) => (d.type = e.target.value) }, ["paper", "past application", "notes", "other"].map((x) => h("option", { value: x, selected: x === d.type }, x))))),
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: d.voice, onchange: (e) => (d.voice = e.target.checked) }), "Use as a writing sample (the first two checked are used)"),
+      field(`Text (${C.words(d.text)} words)`, d.text, (v) => (d.text = v), { area: true, cls: "page", rows: 16 }),
+      h("div", { class: "row" }, btn("Save material", () => {
+        if (!d.text.trim()) { ui.msg = "There is no text to save."; return draw(); }
+        const old = items.get("mat-" + d.id);
+        saveMat({ k: "mat", id: d.id, name: d.name, date: d.date, type: d.type, voice: !!d.voice, added: old ? old.added : Date.now(), parts: old ? old.parts : 0 }, d.text);
+        ui.draft = null; ui.msg = "Material saved."; draw();
+      }, "main"), btn("Cancel", () => { ui.draft = null; draw(); }))];
+    const z = items.get("zotero");
+    return [h("h2", {}, "My materials"), h("p", {}, "Materials are stored on Claude's servers. Matching passages are sent to Claude when you ask for a question, and writing samples when you ask for changes."),
+      h("div", { class: "row" }, h("label", { class: "grow" }, "Upload PDF, Word, or text", file), btn("Paste text instead", () => { ui.draft = { id: id(), name: "", date: new Date().toISOString().slice(0, 10), type: "notes", voice: false, text: "", isNew: true }; ui.msg = ""; draw(); })),
+      h("div", { class: "list" }, mats().length ? mats().map((m) => h("div", { class: "row" }, h("span", { class: "grow" }, h("strong", {}, m.name || "Untitled"), h("br"), h("span", { class: "soft" }, `${m.type}, ${m.date || "no date"}, ${C.words(matText(m))} words${m.voice ? ", writing sample" : ""}`)),
+        btn("Open", () => { ui.draft = { ...m, text: matText(m) }; draw(); }), twoStep("Delete", "Press again to delete", () => { for (let i = 0; i < m.parts; i++) drop(`txt-${m.id}-${i}`); drop("mat-" + m.id); draw(); }, "quiet"))) : h("p", {}, "Nothing here yet.")),
+      h("h3", {}, "Zotero list"), h("p", {}, z ? `${z.entries.length} sources from ${z.name}, loaded ${when(z.at)}.` : "Not loaded. In Zotero, export your library as BibTeX or CSV."), h("label", {}, "Load Zotero export", zot)];
+  }
+
+  // ---------- Tests ----------
+  // FROZEN names the build whose runs count for each version. Until a version is frozen, its runs are only trials.
+  const FROZEN = {};
+  const LABEL = { baseline: "Baseline", exp1: "Experiment 1", exp2: "Experiment 2" };
+  const caseOf = (run) => T.cases.find((x) => x.id === run.testId);
+  const answered = (run) => run.events.filter((e) => e.step === "answer");
+  const comparable = (run) => answered(run).every((e) => e.data.modelAnswered === MODEL);
+  const judged = (run) => (run.judgments || []).slice(-1)[0] || null; // earlier judgments are kept
+  function verdict(run) {
+    const c = caseOf(run), code = run.codeScore, j = judged(run);
+    if (run.result.type === "failed") return "not run";
+    if (!comparable(run)) return "not comparable";
+    if (code === false) return j ? (j.pass ? "pass (I overruled code)" : "fail") : "fail";
+    if (c.judge === "code" && code === true) return "pass";
+    return j ? (j.pass ? "pass" : "fail") : "to judge";
+  }
+  const passed = (v) => v.startsWith("pass");
+  async function runTest(c, version, set) {
+    const run = await record("test", { version, testId: c.id, set: set ? set.id : "", setNumber: set ? set.n : "", official: !!set, where: `${set ? `${LABEL[version]} set ${set.n}` : "Trial"}, test ${c.id}: ${c.name}` }, async (log) => {
+      const args = { section: copy(c.section), docs: copy(c.docs), bib: T.bib, version, ask, log };
+      return c.kind === "question" ? C.nextQuestion(args) : c.kind === "template" ? C.generateTemplate({ ...args, from: c.from, previous: [] }) : C.assemble(args);
+    });
+    run.codeScore = run.result.type === "failed" ? null : T.codeScore(c, run.result, C);
+    if (run.result.type === "draft") { const ch = C.changes(run.result.segs); run.measures = { ...C.ownership(C.sourceParts(c.section), run.result.text, run.result.text), changes: ch.length, largestChangeWords: Math.max(0, ...ch.map((g) => Math.max(C.words(g.del), C.words(g.ins)))) }; }
+    put("run-" + run.id, run);
+    return run;
+  }
+  const testRuns = () => runs().filter((r) => r.kind === "test");
+  const setsOf = (v) => all("set").filter((x) => x.version === v).sort((a, b) => a.n - b.n);
+  const inSet = (set, c) => testRuns().filter((r) => r.set === set.id && (!c || r.testId === c.id));
+  const counted = (set, c) => inSet(set, c).filter((r) => !["not run", "not comparable"].includes(verdict(r)));
+  const need = (c, set) => Math.max(0, T.runsFor(c, set.version) - counted(set, c).length);
+  const unfinished = (set) => T.cases.some((c) => need(c, set) > 0);
+  const total = (v) => T.cases.reduce((s, c) => s + T.runsFor(c, v), 0);
+  const official = (v) => working("Starting…", async () => {
+    let set = setsOf(v).find(unfinished);
+    if (set && set.build !== BUILD) { ui.msg = `Set ${set.n} was started with build ${set.build}. It can't be continued with ${BUILD}.`; return; }
+    if (!set) { const n = setsOf(v).length + 1; set = { k: "set", id: id(), version: v, n, build: BUILD, started: Date.now() }; put("set-" + set.id, set); }
+    for (const c of T.cases) while (need(c, set) > 0) {
+      const w = T.runsFor(c, v);
+      busy.label = `${LABEL[v]} set ${set.n}. Test ${c.id}: ${c.name}, run ${w - need(c, set) + 1} of ${w}`; $("busy-label") ? ($("busy-label").textContent = busy.label) : draw();
+      const r = await runTest(c, v, set), x = verdict(r);
+      if (x === "not run") { ui.msg = `Stopped at test ${c.id}: ${r.result.text} That run isn't counted. Press Continue when you're ready.`; return; }
+      if (x === "not comparable") { ui.msg = `Stopped at test ${c.id}: a different model answered (${answered(r).map((e) => e.data.modelAnswered).join("; ")}). That run isn't counted.`; return; }
+    }
+    ui.msg = `Set ${set.n} is finished. Judge the results below.`;
+  });
+  const tryIt = (c, v) => working(`Trying test ${c.id}. This isn't counted…`, async () => { const r = await runTest(c, v, null); ui.msg = `Trial of test ${c.id}: ${r.result.type}. It isn't counted. See it in Behind the scenes.`; });
+  const shuffled = (list, salt) => list.slice().sort((a, b) => { const k = (r) => { let x = 7; for (const ch of r.id + salt) x = (x * 31 + ch.charCodeAt(0)) >>> 0; return x; }; return k(a) - k(b); });
+  function csv() {
+    const q = (x) => '"' + String(x ?? "").replace(/"/g, '""').replace(/^[=+@-]/, "'$&") + '"';
+    const head = ["run", "time", "official", "version", "set", "build", "test", "name", "pass rule", "result type", "output", "code score", "my judgment", "my answers", "my notes", "times judged", "verdict", "closeness to input voice 1-5", "percent my words", "changes", "largest change (words)", "model answered", "comparable"];
+    return [head, ...testRuns().map((r) => { const c = caseOf(r), j = judged(r) || {}, m = r.measures || {}; return [r.id, new Date(r.at).toISOString(), !!r.official, r.version, r.setNumber, r.build, r.testId, c.name, c.rule, r.result.type, r.result.text, r.codeScore, j.pass, (j.answers || []).map((a) => `${a.q} ${a.yes ? "Yes" : "No"}`).join(" | "), j.notes, (r.judgments || []).length, verdict(r), r.closeness, m.percentMine, m.changes, m.largestChangeWords, answered(r).map((e) => e.data.modelAnswered).join("; "), comparable(r)]; })].map((r) => r.map(q).join(",")).join("\r\n");
+  }
+  function screenTests() {
+    const vs = Object.keys(C.VERSIONS), v = vs.includes(ui.ver) ? ui.ver : vs[vs.length - 1], sets = setsOf(v), set = sets.find((x) => x.id === ui.set) || sets[sets.length - 1], open = sets.find(unfinished);
+    const frozen = FROZEN[v] === BUILD, mine = testRuns().filter((r) => r.official);
+    const todo = shuffled(mine.filter((r) => verdict(r) === "to judge"), "judge"), disputes = mine.filter((r) => r.codeScore === false && !judged(r) && verdict(r) === "fail"), done = mine.filter((r) => judged(r));
+    const cur = ui.judge && items.get("run-" + ui.judge);
+    return [h("h2", {}, "Tests"), h("p", {}, `Ten saved tests; ${total(v)} runs in a full ${LABEL[v]} set. All test material is made up. Runs use your Claude usage. Every official run is kept and shown.`),
+      vs.length > 1 ? h("div", { class: "row" }, vs.map((x) => btn(LABEL[x], () => { ui.ver = x; ui.set = null; draw(); }, null, { "aria-pressed": String(x === v) }))) : null,
+      !frozen ? h("div", { class: "note" }, h("p", {}, `Official runs start after the ${LABEL[v]} is frozen. Until then you can try a test, but it won't count.`)) : null,
+      h("div", { class: "row" }, open ? btn(`Continue official set ${open.n}`, () => official(v), "main", { disabled: !frozen || !!busy || !sample }) : sets.length ? twoStep("Start another official set", `Press again to start set ${sets.length + 1}`, () => { if (frozen) official(v); }) : btn("Start official set", () => official(v), "main", { disabled: !frozen || !!busy || !sample }),
+        btn("Export results (CSV)", () => saveFile("apply-test-results.csv", csv())), btn("Export full logs", () => saveFile("apply-test-logs.json", JSON.stringify({ sets: all("set"), runs: testRuns() }, null, 1)))),
+      sets.length > 1 ? h("div", { class: "row" }, sets.map((x) => btn(`Set ${x.n}`, () => { ui.set = x.id; draw(); }, null, { "aria-pressed": String(x === set) }))) : null,
+      h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, ["Test", "Passes if", set ? `${LABEL[v]} set ${set.n}` : "Official runs", ""].map((x) => h("th", {}, x)))), h("tbody", {}, T.cases.map((c) => {
+        const rs = set ? counted(set, c) : [], skipped = set ? inSet(set, c).length - rs.length : 0, k = (f) => rs.filter((r) => f(verdict(r))).length, w = T.runsFor(c, v), left = k((x) => x === "to judge");
+        const says = !rs.length ? "None" : left ? `${left} to judge` : rs.length < w ? `${k(passed)} of ${rs.length} pass; ${w - rs.length} to run` : k(passed) === w ? `Pass (${w} of ${w})` : `Fail (${k(passed)} of ${w} pass)`;
+        return h("tr", {}, h("td", {}, h("strong", {}, `${c.id}. ${c.name}`), h("br"), h("span", { class: "soft" }, c.type)), h("td", {}, c.rule), h("td", {}, says, h("br"), h("span", { class: "soft" }, `${w} run${w > 1 ? "s" : ""}${skipped ? `; ${skipped} not counted` : ""}`)), h("td", {}, btn("Try it (not counted)", () => tryIt(c, v), "quiet", { disabled: !!busy || !sample })));
+      })))),
+      cur ? judge(cur) : [h("h2", { style: "margin-top:32px" }, `Judge results (${todo.length} left)`), todo.length ? judge(todo[0]) : h("p", {}, "Nothing to judge right now.")],
+      disputes.length ? h("details", {}, h("summary", {}, `Failed by code (${disputes.length}): look for wrong scores`), disputes.map((r) => h("div", { class: "row" }, h("span", { class: "grow" }, `Test ${r.testId}: ${caseOf(r).name}`), btn("Look", () => { ui.judge = r.id; draw(); })))) : null,
+      done.length ? h("details", {}, h("summary", {}, `Already judged (${done.length})`), done.map((r) => h("div", { class: "row" }, h("span", { class: "grow" }, `Test ${r.testId}: ${caseOf(r).name}. ${verdict(r)}`), btn("Change", () => { ui.judge = r.id; draw(); })))) : null,
+      closeness(mine),
+      h("details", {}, h("summary", {}, "See the test inputs and judging questions"), T.cases.map((c) => h("div", {}, h("h3", {}, `${c.id}. ${c.name}`), h("ul", {}, T.questionsFor(c, { type: c.kind === "assemble" ? "draft" : "question" }).map((x) => h("li", {}, x))), h("pre", {}, JSON.stringify({ section: c.section, documents: c.docs.map((d) => ({ name: d.name, date: d.date, text: d.text })) }, null, 2)))))];
+  }
+  const inputOf = (c) => c.kind === "template" ? `${c.section.instructions}\n\n${c.section.qa.map((x) => `Q: ${x.q}\nA: ${x.a}`).join("\n\n")}` : c.kind === "question" ? `${c.section.title}: ${c.section.instructions}\n\n${c.section.qa.map((x) => `Q: ${x.q}\nA: ${x.a}`).join("\n\n")}`.trim() : C.sourceText(C.sourceParts(c.section));
+  function judge(run) {
+    const c = caseOf(run), r = run.result, dispute = run.codeScore === false, qs = T.questionsFor(c, r), kept = (ui.answers[run.id] = ui.answers[run.id] || { ans: qs.map(() => null), notes: "" }), ans = kept.ans, warn = h("p", { class: "bad", role: "status" });
+    const key = "q" + run.id, found = (run.events.find((e) => e.step === "search") || { data: {} }).data.passages;
+    const save = () => {
+      if (ans.includes(null)) { warn.textContent = "Answer every question first."; return; }
+      if (dispute && ans.every((x) => x) && !kept.notes.trim()) { warn.textContent = "Write why the code score is wrong."; return; }
+      run.judgments = [...(run.judgments || []), { at: Date.now(), pass: ans.every((x) => x), answers: qs.map((q, i) => ({ q, yes: ans[i] })), notes: kept.notes, overCode: dispute }];
+      delete ui.answers[run.id]; put("run-" + run.id, run); ui.judge = null; draw();
+    };
+    return h("div", {}, h("p", {}, h("strong", {}, `Test ${c.id}: ${c.name}`), h("br"), `Passes if: ${c.rule}`), h("p", { class: "soft" }, dispute ? "Code failed this. Both its score and yours are kept." : "The version is hidden."),
+      h("h3", {}, "Input"), h("pre", {}, inputOf(c)), found ? h("details", {}, h("summary", {}, "Passages search found"), found.map((p) => h("pre", {}, `${p.name}${[9].includes(c.id) ? ` (${p.date})` : ""}\n${p.text}`))) : null,
+      h("h3", {}, `Result (${r.type})`), r.type === "draft" ? h("div", { class: "sheet page" }, r.segs.map((g) => (g.eq ? g.text : [g.del && h("del", {}, g.del), g.ins && h("ins", {}, g.ins)]))) : h("div", { class: "sheet page" }, r.text),
+      (r.badQuotes || []).length ? h("p", { class: "bad" }, "Quotations not found: “" + r.badQuotes.join("”; “") + "”") : null,
+      r.checks ? checkList(r.checks) : null, r.type === "template" ? h("p", { class: "soft" }, `Terms it says it reused: ${r.terms.join(", ") || "none"}. Code problems: ${r.problems.join(" ") || "none"}.`) : null,
+      h("h3", {}, "My answers"), qs.map((q, i) => h("div", { class: "row", role: "radiogroup", "aria-label": q }, h("span", { class: "grow" }, q), ["Yes", "No"].map((a) => h("label", { class: "check" }, h("input", { type: "radio", name: key + i, "aria-label": `${a}: ${q}`, checked: ans[i] === (a === "Yes"), onchange: () => { ans[i] = a === "Yes"; } }), a)))),
+      field("Notes", kept.notes, (x) => (kept.notes = x), { area: true, rows: 2 }), warn, h("div", { class: "row" }, btn("Save my answers", save, "main"), ui.judge ? btn("Cancel", () => { ui.judge = null; draw(); }) : null));
+  }
+  // Writing is rated only when two versions exist, mixed together, so the version isn't known.
+  function closeness(mine) {
+    const head = h("h2", { style: "margin-top:32px" }, "Rate the writing"), ready = ["baseline", "exp1"].every((v) => setsOf(v).some((s) => !unfinished(s)));
+    if (!ready) return [head, h("p", { class: "soft" }, "This opens after Baseline and Experiment 1 each have a finished set. Their drafts are mixed so you can't tell which is which.")];
+    const list = shuffled(mine.filter((r) => r.result.type === "draft" && ["baseline", "exp1"].includes(r.version) && comparable(r) && !r.closeness), "writing");
+    if (!list.length) return [head, h("p", {}, "All drafts are rated.")];
+    const r = list[0];
+    return [head, h("p", { class: "soft" }, `${list.length} left. Changes and checks are hidden here.`), h("h3", {}, "Input"), h("pre", {}, inputOf(caseOf(r))), h("h3", {}, "Draft"), h("div", { class: "sheet page" }, r.result.text),
+      h("p", {}, "How close is the draft to the input's voice? 1 is not close; 5 is very close."), h("div", { class: "row" }, [1, 2, 3, 4, 5].map((n) => btn(String(n), () => { r.closeness = n; put("run-" + r.id, r); draw(); })))];
+  }
+  function screenLogs() {
+    const r = ui.run && items.get("run-" + ui.run);
+    if (r) return [btn("All runs", () => { ui.run = null; draw(); }, "quiet"), h("h2", {}, r.where || r.kind), h("p", { class: "soft" }, `${when(r.at)}. Version: ${r.version}. Build: ${r.build}. Result: ${r.result.type}.`),
+      r.events.map((e, i) => h("details", { open: e.step !== "prompt" }, h("summary", {}, h("strong", {}, `${i + 1}. ${e.step}`), ` at ${new Date(e.at).toLocaleTimeString()}`), h("pre", {}, e.step === "prompt" ? e.data.prompt : e.step === "answer" ? `${e.data.text}\n\nModel: ${e.data.modelAnswered}; ${e.data.seconds} s` : JSON.stringify(e.data, null, 2)))),
+      h("h3", {}, "Result"), h("pre", {}, r.result.text || ""), h("div", { class: "row" }, btn("Export this run", () => saveFile(`apply-run-${r.id}.json`, JSON.stringify(r, null, 1))))];
+    return [h("h2", {}, "Behind the scenes"), h("p", {}, "Every step Apply took. Claude's hosting may add instructions that can't be seen here."),
+      h("div", { class: "list" }, runs().length ? runs().map((x) => h("div", { class: "row" }, h("span", { class: "grow" }, h("strong", {}, x.where || x.kind), h("br"), h("span", { class: "soft" }, `${when(x.at)}, ${x.version}, ${x.result.type}, ${x.events.length} steps`)), btn("Open", () => { ui.run = x.id; draw(); }), twoStep("Delete", "Press again to delete", () => { drop("run-" + x.id); draw(); }, "quiet"))) : h("p", {}, "No runs yet."))];
+  }
+  function screenBackup() {
+    const file = h("input", { type: "file", accept: ".json", onchange: async () => { try { ui.restore = readBackup(await file.files[0].text()); ui.msg = ""; } catch (e) { ui.restore = null; ui.msg = "That file couldn't be loaded. " + (e.message || ""); } draw(); } });
+    return [h("h2", {}, "Backup"), h("p", {}, "A backup holds everything: materials, applications, Zotero list, tests, and logs. Keep it private. If the app is open in two tabs, the last change wins, so use one tab at a time."),
+      h("div", { class: "row" }, btn("Download backup", backup, "main")), h("label", {}, "Load a backup", file),
+      ui.restore ? h("div", { class: "note" }, h("p", {}, `${ui.restore.length} saved items found. Loading replaces items that have the same ID and keeps everything else.`), h("div", { class: "row" }, twoStep("Load backup", "Press again to load", () => { ui.restore.forEach(([k, v]) => put(k, v)); ui.restore = null; ui.app = (apps()[0] || {}).id || null; ui.msg = "Backup loaded."; draw(); }, "main"), btn("Cancel", () => { ui.restore = null; draw(); }))) : null,
+      h("p", { class: "soft" }, `Build ${BUILD}. Model requested: ${MODEL}.`)];
+  }
+  const screens = { write: screenWrite, materials: screenMaterials, tests: screenTests, logs: screenLogs, backup: screenBackup };
+  open();
+}

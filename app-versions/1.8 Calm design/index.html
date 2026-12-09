@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apply</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&display=swap">
+<style>
+/* VOICE: calm and minimal; a quiet writing room where the applicant's text is the loudest thing.
+   IDEA: a clean page on a clear desk. Almost no colour; Claude's suggestions are the only tinted marks.
+   PICTURE: the draft itself, large serif text with generous margins.
+   COLOUR: warm white, near-black ink, a warm tint for the Think side, soft greys; one muted ink-blue accent for suggestions and links; red only for what is cut or wrong.
+   TYPE: Literata for writing, Instrument Sans for everything else.
+   LAYOUT: plain header of type, then draft and tools side by side; stacked on a phone. */
+:root{color-scheme:light dark;--bg:light-dark(#fdfcf9,#121315);--ink:light-dark(#1b1c1e,#e9e8e4);--soft:light-dark(#6b6d72,#9c9ea4);--line:light-dark(#e6e6e3,#2c2e32);--panel:light-dark(#f4f2ec,#1a1b1e);--blue:light-dark(#3d5a80,#9db4d6);--band:light-dark(#1b1c1e,#e9e8e4);--onband:light-dark(#fff,#121315);--red:light-dark(#a8322b,#f0948c);--ok:light-dark(#2f6a45,#8fcaa3);--mark:light-dark(#eaeff6,#222b38);--think:light-dark(#f3f0e8,#1b1c20);--cut:light-dark(#fbefed,#3a2422)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+header{padding:28px max(5vw,16px) 0;border-bottom:1px solid var(--line)}
+.top{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;max-width:1240px;margin:auto}
+h1{font:600 26px/1.1 "Instrument Sans",system-ui,sans-serif;letter-spacing:-.02em;margin:0}
+.top p{margin:0;font-size:15px;color:var(--soft);flex:1 1 auto}
+.top>span{font-size:13px;color:var(--soft)}
+#save{white-space:nowrap}
+nav{display:flex;flex-wrap:wrap;gap:4px 24px;max-width:1240px;margin:18px auto 0}
+nav button{background:none;color:var(--soft);border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 0 10px;min-height:40px;font-size:15px}
+nav button:hover{color:var(--ink)}
+nav button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+main{max-width:1240px;margin:auto;padding:32px max(5vw,16px) 96px}
+#banner{max-width:1240px;margin:auto}#banner>div{margin:16px max(5vw,16px) 0}
+h2{font:600 22px/1.25 "Instrument Sans",system-ui,sans-serif;letter-spacing:-.01em;margin:0 0 12px;text-wrap:balance}
+h3{font-size:16px;font-weight:600;margin:24px 0 8px}
+p{max-width:70ch;margin:0 0 12px}
+.soft{color:var(--soft);font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.grow{flex:1 1 200px}
+.desk{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:48px;align-items:start;margin:24px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:10px 0}.bar span{display:block;height:100%;background:var(--ink)}.steps button{flex:1 1 160px}
+.rules{border-top:1px solid var(--line);padding:6px 0}.q{font:400 23px/1.45 Literata,Georgia,serif;margin:16px 0 12px;text-wrap:pretty}.adding{border-color:var(--blue);background:var(--bg)}.adding select{margin:6px 0}
+.side{background:var(--think);border-radius:14px;padding:22px 26px 26px}
+h2.think{font-size:20px;margin:0 0 2px}.lead{margin:0 0 14px}
+.side .note{background:var(--bg)}.side .note .note{background:var(--panel)}
+.side .note.card{background:var(--bg);box-shadow:0 1px 3px color-mix(in srgb,var(--ink) 9%,transparent);border-radius:10px}
+.tag{display:inline-block;font-size:13px;color:var(--blue);background:var(--mark);border-radius:999px;padding:1px 10px;margin:0 0 6px}
+textarea.answer{font:400 18px/1.65 Literata,Georgia,serif;padding:14px 16px;background:var(--bg)}
+label{display:block;font-size:14px;font-weight:500;margin:14px 0 0}
+label>input,label>textarea,label>select{margin-top:6px;font-weight:400}
+label.check{display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:400;margin:8px 0}
+label.check input{width:18px;height:18px;min-height:0;flex:none;margin:3px 0 0;accent-color:var(--ink)}
+input,textarea,select,button{font:inherit;font-size:16px;color:inherit}
+input,textarea,select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;transition:border-color .15s}
+input:hover,textarea:hover,select:hover{border-color:color-mix(in srgb,var(--ink) 25%,var(--line))}
+textarea{resize:vertical;line-height:1.6}
+textarea.page,.page{font:400 19px/1.75 Literata,Georgia,serif}
+textarea.page{min-height:280px;padding:28px 32px;border-color:var(--line)}textarea.draftbox{min-height:240px;max-height:68vh;field-sizing:content}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:4px 0 10px}.key{padding:0 6px;border-radius:4px}.key.add{border:1px dashed var(--blue);background:var(--mark)}.key.cut{color:var(--red);text-decoration:line-through}.key.risk{border:1.5px solid var(--red)}
+.side.paused>div{opacity:.4}summary .plain{color:var(--soft);font-weight:400}
+.hint{display:block;color:var(--soft);font-weight:400;font-size:14px;margin:2px 0 0}p.hint{margin:0 0 6px}
+button{min-height:42px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 16px;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover:not(:disabled){border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}
+button.main{background:var(--band);border-color:var(--band);color:var(--onband);font-weight:600}
+button.main:hover:not(:disabled){background:color-mix(in srgb,var(--band) 85%,var(--bg))}
+button.quiet{border-color:transparent;background:none;color:var(--blue);padding-inline:4px}
+button.quiet:hover:not(:disabled){text-decoration:underline;border-color:transparent}
+button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{background:var(--panel);border-color:var(--ink);font-weight:600}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.note{border:0;background:var(--panel);border-radius:10px;padding:14px 18px;margin:14px 0}
+.note.warn{background:var(--cut)}
+.note p:last-child{margin:0}
+.sheet{border:1px solid var(--line);border-radius:8px;padding:28px 32px;white-space:pre-wrap;overflow-wrap:anywhere}
+.sheet .change{min-height:0;padding:0 4px;margin:0 1px;border-radius:4px;display:inline;font:inherit;text-align:start;white-space:pre-wrap;border:1px dashed var(--blue);background:var(--mark)}
+.sheet .change[data-s=yes]{border-style:solid}.sheet .change[data-s=no]{border-style:solid;border-color:var(--line);background:none}
+.sheet .change[data-risk]{border:1.5px solid var(--red)}
+.pop{display:inline-block;vertical-align:top;max-width:100%;white-space:normal;font:15px/1.45 "Instrument Sans",system-ui,sans-serif;background:var(--bg);border:1px solid var(--line);box-shadow:0 2px 10px color-mix(in srgb,var(--ink) 8%,transparent);border-radius:10px;padding:8px 12px;margin:4px}
+.pop .row{margin:4px 0}ol.page{padding-left:1.4em}ol.page li{margin:6px 0}
+.sheet .change.sel{outline:2px solid var(--blue)}
+del{color:var(--red)}ins{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.ok{color:var(--ok)}.bad{color:var(--red)}
+ul.checks{list-style:none;padding:0;margin:8px 0}ul.checks li{padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.list{border-top:1px solid var(--line)}.list>*{border-bottom:1px solid var(--line);padding:14px 0}
+.line{font:400 19px/2.6 Literata,Georgia,serif}
+.line input{display:inline-block;width:min(260px,100%);font:inherit;line-height:1.4;border:0;border-bottom:1.5px solid var(--blue);border-radius:0;padding:2px 6px;min-height:40px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel);padding:14px;border-radius:8px;font-size:13.5px;margin:6px 0;max-height:420px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:start;padding:10px 12px 10px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600}
+.scroll{overflow-x:auto}summary{cursor:pointer;padding:10px 0}
+@media(max-width:900px){.desk,.two{grid-template-columns:minmax(0,1fr)}.desk{gap:32px}.side{padding:18px 16px 20px}}
+@media(max-width:600px){table{font-size:14px}header{padding-top:20px}nav{gap:4px 18px}textarea.page{padding:16px}.sheet{padding:16px}textarea.page,.page{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Apply</h1><p>An AI helper for your funding applications</p><span><span id="build"></span> · <span id="save" role="status">Opening…</span></span></div>
+  <nav role="tablist" id="tabs"></nav>
+</header>
+<div id="banner"></div>
+<main id="main"><p>Opening your work…</p></main>
+<script src="core.js"></script>
+<script src="cases.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
