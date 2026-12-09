@@ -2,7 +2,7 @@
 {
   "use strict";
   const C = window.Core, T = window.Cases;
-  const BUILD = "1.10.5 Experiment wording";
+  const BUILD = "1.10.6 AI phrase warning";
   const MODEL = "claude-opus-5-5"; // chosen in proposal v04; each log records whether it answered
   const PDF = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/";
   const MAMMOTH = "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js";
@@ -894,6 +894,7 @@
     ["1.10.3", "These explanations. Screens only."],
     ["1.10.4", "Experiment 1 described exactly: edits are asked, not forced, to be small. Screens only."],
     ["1.10.5", "Experiments 2 and 3 described exactly: what was added to the prompt or search, and what nothing checks. Screens only."],
+    ["1.10.6", "A fifth review warning: a change that adds wording from my AI phrase list (fixed Nov 30) that my text doesn't have. Added after testing; not tested in an experiment."],
   ];
   const TERMS = [
     ["Official set", "The first finished set of runs for a version. It is the one that counts; later sets are extra and never replace it."],
@@ -952,7 +953,7 @@
     const own = !v.setupAt ? "Not started" : voiceDone(v) ? "Finished" : "In progress";
     const sk = ["baseline", "exp1", "exp2", "exp3", "wide"], th2 = (x) => h("th", { scope: "col" }, x);
     const start = [h("h2", {}, "Start here"), h("p", {}, "I tested a starting version (the Baseline), then tried three changes, one at a time. Each had a rule, set before any code, that decided whether to keep it. All three were undone. One later change, wider search, passed the same rule as Experiment 3 and is now on."),
-      h("div", { class: "note" }, h("p", {}, h("strong", {}, "What Apply uses now: "), "the Baseline's writing and checks, plus wider search (on by default), extra review warnings, and optional voice notes, ideas check, and drafts from materials.")),
+      h("div", { class: "note" }, h("p", {}, h("strong", {}, "What Apply uses now: "), "the Baseline's writing and checks, plus wider search (on by default), extra review warnings (including the AI phrase list), and optional voice notes, ideas check, and drafts from materials.")),
       h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, [th2(""), th2("The question"), th2("What changed"), th2("Result"), th2("Decision")])), h("tbody", {}, sk.map((k) => h("tr", {}, td(btn(k === "wide" ? "Wider search" : EXPS[k], () => toExp(k), "quiet")), td(STORY[k].asked), td(STORY[k].change), td(STORY[k].result), td(h("strong", {}, STORY[k].decision))))))),
       h("p", { class: "soft" }, "Press a name for its rule, tests, and full results."),
       h("details", {}, h("summary", {}, h("strong", {}, "What changed in the app, build by build")), h("div", { class: "scroll" }, h("table", {}, h("tbody", {}, CHANGES.map(([b, x]) => h("tr", {}, td(h("strong", {}, b)), td(x))))))),

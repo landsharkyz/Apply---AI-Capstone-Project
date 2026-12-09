@@ -1,0 +1,2 @@
+Build 1.10.6 AI phrase warning, frozen 2026-12-09.
+Adds a fifth review warning (core.js aiPhrases, used in extraWarnings): a change that adds a word, phrase, pattern or sentence opener from evidence/02 Baseline/AI phrase list.md (v1, fixed Nov 30) that the reference text does not have. Like the other 1.10 warnings, Approve all leaves such changes for me. Added after testing; not tested in an experiment, and not checked against logged runs. Prompts and test cases unchanged, so fingerprints are unaffected. 72/72 and 18/18 checks pass.

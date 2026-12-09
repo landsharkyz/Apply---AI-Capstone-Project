@@ -4,6 +4,8 @@
 
 Faye Yan Zhang · TAC-376 Engineering AI Products · capstone, December 2026
 
+**Repository:** https://github.com/landsharkyz/Apply---AI-Capstone-Project (private; access by invitation). Private material is left out on purpose: backups of my real data, real-use notes, sealed questions, the full working transcript, the course's own PDFs, and screenshots that may show my own writing. Some reports embed those screenshots, so they appear as missing images here.
+
 ## What to open first
 1. **The engineering memo** (PDF, in `reports/` once exported): the whole story in about 7 pages.
 2. **The reports** in `reports/`: Baseline, Experiment 1, 2, and 3, each with its evidence.
@@ -23,7 +25,7 @@ Faye Yan Zhang · TAC-376 Engineering AI Products · capstone, December 2026
 Three probes tried to break it: an overlong text, hidden instructions in a PDF, and a funder's rule pushing it to overclaim (see `evidence/06 Break it`).
 
 ## Open the app
-- Link: https://claude.ai/artifact/DdQyrb6CfKZb6advGV2xB7 (live build **1.10.2**)
+- Link: https://claude.ai/artifact/DdQyrb6CfKZb6advGV2xB7 (live build **1.10.6**)
 - It is **private to my Claude account**. I will show it live; if the instructor needs to open it, I will arrange access first.
 - It needs a Claude sign-in. AI requests count toward the signed-in person's own Claude usage. There is no API key.
 
@@ -58,6 +60,8 @@ Every tested build is frozen read-only in `app-versions/`, with a note on what c
 | 1.10 | Extra checks, responding to my results: warnings for new sentences, unsupported content, firmer verbs, and words copied from writing samples; an optional ideas check; optional wider search. Not officially tested; 72 original checks, 14 added checks, and 48 replays unchanged |
 | 1.10.1 | Tests screen only: a *Wider search check* page that reruns Experiment 3's questions and rule with wider search. See `evidence/10 Checks of 1.10` |
 | 1.10.2 | Wider search on by default for interview questions, after the check passed Experiment 3's rule. Full write-up: Experiment 3 Report, section 8 |
+| 1.10.3–1.10.5 | Tests screen only: a "Start here" story (each experiment's question, change, result, and decision), a build-by-build list, explanations of terms, and exact descriptions of what each experiment changed |
+| 1.10.6 | A fifth review warning: a change that adds wording from my AI phrase list (`evidence/02 Baseline/AI phrase list.md`) that my text doesn't have. Added after testing; not tested |
 
 Run the code checks with Node.js: `node core.test.cjs` inside `app/` (72 checks, no Claude access needed).
 

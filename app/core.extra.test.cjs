@@ -35,6 +35,10 @@ t("test 12: the added claim is a new sentence; my reworded sentences are not",()
  const out="I follow Marchetti (2022) in putting repair first. The logs and the recordings are not one archive and its illustration.";
  assert.deepEqual(C.newSentences(out,src),["The logs and the recordings are not one archive and its illustration."]);
  const w=C.extraWarnings(seg("","The logs and the recordings are not one archive and its illustration."),src,[],C.newSentences(out,src));assert(w.some(x=>/new sentence/.test(x)))});
+t("1.10.6: a listed AI phrase added by a change is flagged",()=>{const w=C.extraWarnings(seg("","This project sheds light on a rich tapestry of labor."),"I study repair logs.",[]);assert(w.some(x=>/AI phrase list/.test(x)),w.join("|"))});
+t("1.10.6: a listed word already in my text is not flagged",()=>{assert.deepEqual(C.aiPhrases("Repair was crucial.","I think repair was crucial."),[])});
+t("1.10.6: patterns and sentence openers are found",()=>{const f=C.aiPhrases("Moreover, it is not only rare but also fragile.","");assert(f.some(x=>/not only/.test(x))&&f.some(x=>/Moreover/.test(x)),f.join("|"))});
+t("1.10.6: plain wording gets no phrase warning",()=>{assert.deepEqual(C.aiPhrases("I study weather radio and repair logs.",""),[])});
 t("Trace A (information only): is the copied claims-list sentence counted as new?",()=>{
  const out="Ambient alarm is a temporal condition, not an object: the moment repeated warning stops interrupting daily life and becomes its texture.";
  console.log("  Trace A sentence new:",C.newSentences(out,trace).length===1)});

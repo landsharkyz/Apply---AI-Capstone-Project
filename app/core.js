@@ -980,6 +980,24 @@ Reply with only this JSON: {"text": "the draft"}`;
     const mine = sentences(reference).map(pairs);
     return sentences(text).filter((x) => { const b = pairs(x); if (words(x) < 5) return false; return !mine.some((y) => [...b].filter((z) => y.has(z)).length / b.size >= 0.4); });
   }
+  // Added in 1.10.6 (Dec 9, after testing): words and phrases from my AI phrase list (evidence/02 Baseline/AI phrase list.md,
+  // version 1, fixed Nov 30). As the list's own rule says, one counts only if the change adds it and my text doesn't have it.
+  // The list's notes such as "as praise" or "as a metaphor" can't be judged by code, so those words are flagged whenever they're new.
+  const AI_WORDS = "delve tapestry testament pivotal multifaceted nuanced underscore showcase foster leverage harness elevate seamless robust vibrant intricate realm landscape interplay crucial groundbreaking transformative holistic navigate illuminate resonate poised bolster garner meticulous invaluable quiet".split(" ");
+  const AI_PHRASES = ["sheds light on", "shed light on", "at the intersection of", "plays a crucial role", "play a crucial role", "a testament to", "it is important to note", "in today's world", "in an era of", "in the realm of", "rich tapestry", "deeper understanding", "broader implications", "paves the way", "pave the way", "serves as a reminder", "stands as", "invites us to", "opens new avenues"];
+  const AI_PATTERNS = [["not only … but also", /\bnot only\b[^.!?]*\bbut also\b/], ["not just X, but Y", /\bnot just\b[^.!?]*\bbut\b/], ["it isn't X; it's Y", /\b(?:is not|isn't|was not|wasn't)\b[^.!?;]*[;:—–]\s*(?:it is|it's|it was)\b/]];
+  const AI_OPENERS = ["ultimately", "moreover", "furthermore", "in conclusion"];
+  function aiPhrases(ins, reference) {
+    const a = norm(ins).replace(/[’‘]/g, "'"), r = norm(reference).replace(/[’‘]/g, "'"), found = [];
+    const wordsIn = (t) => new Set(bag(t).map(bare)), A = wordsIn(a), R = wordsIn(r);
+    AI_WORDS.forEach((w) => { if (A.has(bare(w)) && !R.has(bare(w))) found.push(w); });
+    const has = (t, x) => new RegExp("(^|[^\\p{L}])" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^\\p{L}])", "u").test(t);
+    AI_PHRASES.forEach((x) => { if (has(a, x) && !has(r, x)) found.push("“" + x + "”"); });
+    AI_PATTERNS.forEach(([label, re]) => { if (re.test(a) && !re.test(r)) found.push("“" + label + "”"); });
+    const opens = (t, x) => new RegExp("(^|[.!?]\\s+)" + x + ",", "u").test(t);
+    AI_OPENERS.forEach((x) => { if (opens(a, x) && !opens(r, x)) found.push("“" + x[0].toUpperCase() + x.slice(1) + ",” to open a sentence"); });
+    return [...new Set(found)];
+  }
   function extraWarnings(seg, reference, samples, fresh) {
     const out = [], ref = new Set(stems(reference)), w = stems(seg.ins);
     const part = (fresh || []).find((x) => { const R = new Set(runsOf(x, 4)); return runsOf(seg.ins, 4).some((r) => R.has(r)) || (words(seg.ins) >= 2 && words(seg.ins) < 4 && norm(x).includes(norm(seg.ins))); });
@@ -989,6 +1007,8 @@ Reply with only this JSON: {"text": "the draft"}`;
     if (firm.length) out.push("Makes a firmer claim: " + firm.join(", "));
     const copied = sampleCopies(seg.ins, reference, samples);
     if (copied.length) out.push("Copies words from a writing sample: “" + copied[0] + "”" + (copied.length > 1 ? ` (${copied.length} runs of 4 words)` : ""));
+    const ai = aiPhrases(seg.ins, reference);
+    if (ai.length) out.push("Uses wording from your AI phrase list: " + ai.slice(0, 4).join(", ") + (ai.length > 4 ? "…" : ""));
     return out;
   }
 
@@ -1078,5 +1098,5 @@ Reply with only this JSON: {"passages": [1, 2]}`;
   }
 
   return { words, norm, tokens, hasPhrase, compare, applyDecisions, changes, ownership, sourceParts, sourceText, blanksIn, blankAnswers, chunk, search,
-    parseBib, parseCsv, csvRows, parseZotero, citations, unknownCitations, limitProblems, check, VERSIONS, readJson, voiceSamples, nextQuestion, assemble, withoutEdits, riskOf, approveAll, templateProblems, generateTemplate, forReview, possibleNotes, badQuotes, meaningRisks, leftovers, compareOld, editParts, countOwners, paragraphs, insertParts, suggestPlace, fitPassage, applyEdits, suggestNotes, overlap, sentences, suggestWords, searchBoth, pickOwnSentences, writeAiDraft, extraWarnings, sampleCopies, newSentences, lostIdeas, ideaChange, searchStemmed, widePassages };
+    parseBib, parseCsv, csvRows, parseZotero, citations, unknownCitations, limitProblems, check, VERSIONS, readJson, voiceSamples, nextQuestion, assemble, withoutEdits, riskOf, approveAll, aiPhrases, templateProblems, generateTemplate, forReview, possibleNotes, badQuotes, meaningRisks, leftovers, compareOld, editParts, countOwners, paragraphs, insertParts, suggestPlace, fitPassage, applyEdits, suggestNotes, overlap, sentences, suggestWords, searchBoth, pickOwnSentences, writeAiDraft, extraWarnings, sampleCopies, newSentences, lostIdeas, ideaChange, searchStemmed, widePassages };
 });
