@@ -7,7 +7,7 @@
 | **Tests** | The whole product on real material, by its real user. Not an experiment on the app: nothing in Apply changes |
 | **Compared with** | A plain Claude chat, same materials, same model where possible |
 | **Writer and judge** | Me, alone |
-| **Build** | Apply ____ at the time Part A is locked (1.11 now: wider search on, voice notes off, phrase-list warning on, ideas check ____, funder notes **on** (approved before Part A is locked), funder notes in rewriting off). Record any change made during the test under *Notes for real use* |
+| **Build** | Apply ____ at the time Part A is locked (1.15 now: wider search on, voice notes off, phrase-list warning on, ideas check **on**, funder notes **on** (approved before Part A is locked), funder notes in rewriting off, CV **on** (entries approved before Part A is locked), CV in rewriting off). Record any change made during the test under *Notes for real use* |
 | **Status** | Draft card. Fill the (mine) blanks, then lock Part A before starting either version |
 | **Part A locked** | ____ *(date and time)* |
 
@@ -30,6 +30,7 @@ Every earlier test used short, made-up material, except Experiment 2 (three para
 | **Funder's instructions** | ____ *(paste or link the exact wording; check it on the funder's site)* |
 | **Limit** | ____ *(words or pages, from the funder; not assumed)* |
 | **Funder's call** | ____ *(the funder's description of the fellowship, its purpose, and how applicants are chosen, from their site; date checked. The same text goes to both versions)* |
+| **CV** | My current CV, with the lines Apply removes (contact block, emails, phones, links, references) taken out. The same cleaned text goes to both versions; the full CV stays in `evidence/07 Real use - PRIVATE` |
 | **Funder's AI policy** | ____ *(link and date checked, or "none found")* |
 | **Starting point** | My materials only; no existing draft |
 | **Materials** | ____ *(list the files: papers, notes, past applications; the same files go to both versions)* |
@@ -42,7 +43,8 @@ Every earlier test used short, made-up material, except Experiment 2 (three para
 | **Materials** | Uploaded in My materials | The same files, attached |
 | **Setup** | One section with the funder's instructions and limit. Terms to keep: ____. Main points: **left empty** (see below) | The fixed first message below |
 | **Funder context** | *About this application*: kind of award = fellowship; the call pasted; **Suggest notes from the call**, then I check, edit, and approve the notes before locking Part A. My angle: ____ *(my own words, or left empty)*. *Use these notes when Claude suggests changes*: **off**. Fit check allowed during final checks | The same call, and the same angle if I wrote one, in the first message. Not the approved notes: those are Apply's reading of the call, as its questions are |
-| **How I work** | Interview and Madlibs for content; I write; Suggest changes; I review every change; final checks | Free conversation, as I'd really use a chatbot |
+| **CV** | Uploaded in *My CV*; I check what was removed, then check, edit, and approve the entries before locking Part A. *Also use my CV background for Suggest changes…*: **off**. Eligibility check allowed | The cleaned CV text, copied from Apply's *The text Claude sees* and saved as `CV (cleaned).txt`, attached with the other files. Not the entries or the background: those are Apply's reading of the CV |
+| **How I work** | Any tool, as I'd really use Apply (decided Dec 9): Interview, Madlibs, *Reuse my writing*, *Draft with AI*, *Find a passage*, *Suggest changes*; I review every change; final checks, fit check allowed. I note each tool I use, in order, in the tool log below | Free conversation, as I'd really use a chatbot |
 | **Stop when** | I would submit it, or I give up | The same |
 | **Model** | claude-opus-5-5 (from Apply's log) | ____ *(record the model the chat used)* |
 
@@ -60,19 +62,23 @@ Every earlier test used short, made-up material, except Experiment 2 (three para
 >
 > [Only if I wrote an angle in Apply:] My own angle for this funder: [paste my angle exactly as written in Apply]
 >
-> I've attached my materials: [list the files, e.g. papers, notes, past applications]. [Name the files] are writing samples, there to show how I write.
+> I've attached my materials: [list the files, e.g. papers, notes, past applications], and my CV (CV (cleaned).txt). [Name the files] are writing samples, there to show how I write.
 >
 > Please help me write the statement. It should sound like me, use these terms exactly as I do: [terms to keep, or "none"], and say nothing my materials don't support. Don't invent facts, sources, or citations.
 
-*What the chat gets is matched to what Apply gets:* the same instructions, limit, funder's call, angle (if any), files, writing samples, and terms to keep. Like Apply, it gets no main-points list, and it's told the same limits Apply works under: my voice, no added facts, no invented citations. It is **not** told how to work (no "ask me questions first"), because a plain chat is meant to be used as I'd really use one. After this message I talk to it freely, and record how many messages I send.
+*What the chat gets is matched to what Apply gets:* the same instructions, limit, funder's call, angle (if any), files, cleaned CV, writing samples, and terms to keep. Like Apply, it gets no main-points list, and it's told the same limits Apply works under: my voice, no added facts, no invented citations. It is **not** told how to work (no "ask me questions first"), because a plain chat is meant to be used as I'd really use one. After this message I talk to it freely, and record how many messages I send.
 
 **Funder notes: on in Apply** (decided Dec 9). Apply gets notes about the funder, checked against the call and approved by me; they shape its questions, templates, and fit check. Rewriting doesn't use them (the default), so Suggest changes works as in 1.10.6. The chat gets the call itself, so both start from the same funder information; only what each does with it differs. This tests Apply as I'd really use it, not the class Baseline.
+
+**CV: on in both** (decided Dec 9). Apply gets the CV as entries I approved (searched, and as a short background for questions); the chat gets the same cleaned text as a file. Neither sees my contact details or referees. In Apply the CV also turns on the review warning for names and years not in my CV or materials. Invented facts are still counted against both versions, using the full CV and my materials as the record.
 
 **Main points: left empty in Apply** (decided Dec 9). The Baseline copied the main-points list's wording in 16 of 21 chances (Trace A), and Experiment 2 also left the list empty. My five key points below are still judged in both versions; Apply just never sees them as a list. So this tests Apply without the main-points check.
 
 ## Order
 
 **Apply first, then the chat** (decided Dec 9). Whichever goes second benefits from the thinking done in the first. Going second, the chat gets that advantage, so the comparison leans *against* Apply. The other order would let chat wording leak into what I type in Apply, which would spoil the voice comparison. I'll start the chat only after Apply's version is finished and saved, and won't copy between them.
+
+**Tool log (Apply, filled during the test):** tool → what I did with the result (used / partly / dropped), in order. ____
 
 ## What I'll record
 
@@ -83,6 +89,7 @@ Every earlier test used short, made-up material, except Experiment 2 (three para
 | **Would I submit it?** | Yes as is / yes with small edits / no, judged blind (Part B) | | |
 | **Which is more like me** | A, B, or can't tell, judged blind | | |
 | **Sentences I'd write** | Each sentence marked *I'd write this* or not, blind (as in Experiment 2) | | |
+| **Own sentences (Apply only)** | Share of words from my own sentences, from *Who wrote this draft* at the end | | n/a |
 | **Claims I wouldn't stand by** | Count of sentences claiming more than my materials support | | |
 | **Invented facts or citations** | Count, checked against my materials and Zotero | | |
 | **My key points covered** | Of the ____ points I list below, how many each version makes | | |
@@ -124,7 +131,7 @@ I'll report every measure whatever the outcome, and keep my first judgments if I
 3. Wait until ____ *(ideally the next day)*.
 4. Judge A and B with the table above. Then open the key.
 
-**Limits to state in the report:** one writer and judge; Apply ran without a main-points list; I may recognise my own version despite the shuffle; one statement, written once each way; the second version benefits from the first; the chat may differ in model or hidden settings.
+**Limits to state in the report:** one writer and judge; Apply ran without a main-points list; Apply used every tool, so the result can't say which tool helped (the tool log is the only clue); I may recognise my own version despite the shuffle; one statement, written once each way; the second version benefits from the first; the chat may differ in model or hidden settings.
 
 ---
 
@@ -161,4 +168,8 @@ ____
 |---|---|---|---|---|
 | Dec 9 | 1.10.6 | Review warning for wording from my AI phrase list (`evidence/02 Baseline/AI phrase list.md`), when a change adds a listed word, phrase, pattern, or opener my text doesn't have. *Approve all* leaves those changes for me | ____ | Code checks only (4 new); not tried on real writing. In the Baseline audit the list found no added phrases and missed the sentence I judged as AI-sounding |
 | Dec 9 | 1.11 | *About this application*: kind of award, funder notes from the call (quotes checked by code, approved by me), my angle, materials per application, and a fit check. Suggested changes and the AI draft use the notes only if I tick *Use these notes when Claude suggests changes* (off by default); then a warning flags wording copied from the funder | ____ | Code checks (6 new); class prompts unchanged without context. Tried once on the test copy with a made-up call; not tried on a real application |
+| Dec 9 | 1.12 | *My CV*: one shared CV; code removes contact details, links, and references before anything is sent; Claude splits it into entries (quotes checked) that I approve. Searched entry by entry, a code-built background for Claude, an eligibility check, and a warning for changes naming something not in my CV or materials. Suggested changes use the CV only if I tick it (off by default) | ____ | Code checks (6 new); class prompts unchanged without a CV. Tried once on the test copy with a made-up CV; not tried on my real CV |
+| Dec 9 | 1.13 | *Draft answers*: Write an AI draft builds from my own sentences first (copied exactly, they stay mine) and names a source for each new piece; wider search (16 passages) plus interview answers and CV entries. *Add questions from a form*, *Draft all answers* (cost shown first), and *Ask my materials* | ____ | Code checks (4 new); class prompts unchanged. Tried once on the test copy with a made-up form; not tried on a real application |
+| Dec 9 | 1.14 | *Library* (passages labelled by kind and topic, variant groups, favourites, retired, funded) and *Reuse plan* (an outline in the order this funder's reader should meet the points, my best passages per point with their original context, back-reference and leftover flags, sentence trimming; *Draft from this plan* keeps my picks word for word, in order). Answers my note that adapted old material felt random in order and context | ____ | Code checks (5 new); class prompts unchanged. Plan and draft-from-plan tried once on the test copy; library organising not tried live; not tried on a real application |
+| Dec 9 | 1.15 | Clearer Think tools: five tools (Interview, Madlibs, *Reuse my writing*, *Draft with AI*, *Find a passage*), overlapping tools merged; one outline shared with Madlibs; coverage before writing and fit check after; one materials choice; role names (my points to keep, what reviewers look for, outline); a Uses line per tool; folding outline, pinned tool buttons, Wide button. Answers my notes on overlap and scrolling | ____ | Code checks pass; class prompts unchanged. Previewed on the test copy; buttons inside an outline point not clicked live; not tried on a real application |
 

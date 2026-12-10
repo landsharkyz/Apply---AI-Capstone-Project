@@ -2,7 +2,7 @@
 {
   "use strict";
   const C = window.Core, T = window.Cases;
-  const BUILD = "1.11 Application context";
+  const BUILD = "1.15 Clearer Think tools";
   const MODEL = "claude-opus-5-5"; // chosen in proposal v04; each log records whether it answered
   const PDF = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/";
   const MAMMOTH = "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js";
@@ -168,7 +168,7 @@
   function readBackup(text) {
     const b = JSON.parse(text);
     if (b.format !== "apply-backup-1" || !b.items || typeof b.items !== "object") throw new Error("This isn't an Apply backup.");
-    const good = Object.entries(b.items).filter(([k, v]) => /^[\w.-]{1,80}$/.test(k) && v && ["app", "mat", "txt", "run", "set", "map", "zotero", "voice", "notes", "exp3", "wide"].includes(v.k));
+    const good = Object.entries(b.items).filter(([k, v]) => /^[\w.-]{1,80}$/.test(k) && v && ["app", "mat", "txt", "run", "set", "map", "zotero", "voice", "notes", "exp3", "wide", "cv", "cvold", "lib", "libmarks"].includes(v.k));
     if (!good.length) throw new Error("This backup is empty.");
     return good;
   }
@@ -254,7 +254,9 @@
   const checkList = (cs) => h("ul", { class: "checks" }, cs.map((c) => h("li", {}, h("strong", { class: c.ok === false ? "bad" : c.ok ? "ok" : "soft" }, c.ok === false ? "Check: " : c.ok ? "OK: " : "Note: "), c.label, ". ", c.detail)));
 
   // ---------- Write: one draft on the left, tools that add to it on the right ----------
-  const TOOLS = { interview: "Interview", madlibs: "Madlibs", adapt: "Adapt old text", hints: "Search my words", draft: "Draft from materials" };
+  // 1.15: five tools. Adapt old text, own sentences, and Reuse plan became Reuse my writing; Ask my materials moved into Draft with AI.
+  const TOOLS = { interview: "Interview", madlibs: "Madlibs", plan: "Reuse my writing", draft: "Draft with AI", hints: "Find a passage" };
+  const OLD_TOOL = { adapt: "plan", ask: "draft" };
   const textOf = (s) => C.sourceText(s.parts || []);
   const squash = (t) => String(t || "").replace(/\s+/g, " ").trim();
   const inDraft = (s, t) => !!squash(t) && squash(textOf(s)).includes(squash(t));
@@ -262,9 +264,15 @@
   const asDraft = (s) => ({ ...copy(s), mode: "draft", draft: "" });
   // 1.11: application context. Approved funder notes and my angle go with each request; rewriting gets them only if turned on.
   const ctxOf = (a) => { const c = a.ctx || {}; return { kind: c.kind || "", notes: c.approved ? (c.notes || []).filter((n) => String(n.text || "").trim()) : [], angle: c.angle || "", rewrite: !!c.rewrite }; };
-  const withCtx = (a, sec) => { const c = ctxOf(a); if (c.kind || C.hasCtx({ ctx: c })) sec.ctx = c; return sec; };
+  const withCtx = (a, sec) => { const c = ctxOf(a), cv = cvApproved(); if (c.kind || C.hasCtx({ ctx: c })) sec.ctx = c; if (cv) sec.cv = { background: C.cvBackground(cv.entries), rewrite: !!(a.ctx && a.ctx.cvRewrite) }; return sec; };
   // Materials this application searches: the ones I ticked (all by default), plus writing samples, which are always used for voice.
-  const appDocs = (a) => { const pick = a.ctx && a.ctx.mats; return docs().filter((d) => !pick || pick.includes(d.id) || d.voice); };
+  // 1.12: one shared CV. The raw text stays here; only the cleaned text (private parts removed) is ever sent or searched.
+  const cvItem = () => items.get("cv");
+  const cvClean = () => { const c = cvItem(); return c ? C.cleanCv(c.raw, c.restored) : null; };
+  const cvApproved = () => { const c = cvItem(); return c && c.approved && (c.entries || []).length ? c : null; };
+  const entryLine = (e) => e.text.trim() + (e.year && !e.text.includes(e.year) ? ` (${e.year})` : "");
+  const cvDoc = () => { const c = cvItem(); if (!c) return null; return { id: "cv", name: "My CV", date: "", type: "cv", voice: false, text: cvApproved() ? c.entries.map(entryLine).join("\n\n") : cvClean().text }; };
+  const appDocs = (a) => { const pick = a.ctx && a.ctx.mats, cv = cvDoc(); return [...docs().filter((d) => !pick || pick.includes(d.id) || d.voice), ...(cv ? [cv] : [])]; };
   const funderText = (a) => { const c = a.ctx || {}; return [c.call || "", ...(c.notes || []).map((n) => n.text || "")].filter((x) => x.trim()); };
   function snapshot(s, label) { if (textOf(s).trim()) s.versions = [{ at: Date.now(), label, parts: copy(s.parts) }, ...(s.versions || [])].slice(0, 12); }
   // Sections made before build 0.7 had several texts. The final draft (or Write directly text) becomes the one draft; the rest are kept as earlier versions.
@@ -298,9 +306,10 @@
     const pick = h("select", { onchange: (e) => { ui.app = e.target.value; go(0); draw(); } }, apps().map((x) => h("option", { value: x.id, selected: x.id === a.id }, x.name || "Untitled")));
     return [
       h("div", { class: "row" }, h("label", { class: "grow" }, "Application", pick), btn("New application", () => newApp("New application"))),
-      h("div", { class: "row" }, a.sections.map((x, i) => btn(`${x.title || "Untitled"} (${status(x)})`, () => { go(i); draw(); }, null, { "aria-pressed": String(x === s) })), btn("Add section", () => { a.sections.push(newSection()); go(a.sections.length - 1); saveApp(); draw(); }, "quiet")),
+      h("div", { class: "row" }, a.sections.map((x, i) => btn(`${x.title || "Untitled"} (${status(x)})`, () => { go(i); draw(); }, null, { "aria-pressed": String(x === s) })), btn("Add section", () => { a.sections.push(newSection()); go(a.sections.length - 1); saveApp(); draw(); }, "quiet"), btn("Add questions from a form", () => { ui.form = ui.form === undefined ? "" : undefined; ui.formQs = null; draw(); }, "quiet"), btn("Draft all answers", () => { ui.allAsk = !ui.allAsk; draw(); }, "quiet", { disabled: !!busy || !sample })),
+      formPanel(a, go), allPanel(a),
       aboutPanel(a), rulesPanel(a, s),
-      h("div", { class: "desk" }, h("section", { "aria-label": "My draft" }, s.proposal ? review(a, s) : draftPane(a, s)), h("section", { class: s.proposal ? "side paused" : "side", "aria-label": "Tools" }, s.proposal ? h("p", { class: "note" }, h("strong", {}, "Tools are paused during a review. "), "Finish the review or discard the suggestions, so nothing joins your draft halfway through.") : null, h("div", { inert: !!s.proposal }, h("h2", { class: "think" }, "Think"), h("p", { class: "soft lead" }, "Nothing here joins your draft until you add it."), tools(a, s)))),
+      h("div", { class: ui.wide ? "desk wide" : "desk" }, h("section", { "aria-label": "My draft" }, s.proposal ? review(a, s) : draftPane(a, s)), h("section", { class: s.proposal ? "side paused" : "side", "aria-label": "Tools" }, s.proposal ? h("p", { class: "note" }, h("strong", {}, "Tools are paused during a review. "), "Finish the review or discard the suggestions, so nothing joins your draft halfway through.") : null, h("div", { inert: !!s.proposal }, h("div", { class: "row" }, h("h2", { class: "think grow" }, "Think"), btn(ui.wide ? "Narrow" : "Wide", () => { ui.wide = !ui.wide; draw(); }, "quiet", { "aria-pressed": String(!!ui.wide), title: "Give Think the wider column" })), h("p", { class: "soft lead" }, "Nothing here joins your draft until you add it."), tools(a, s)))),
       checksPanel(a, s), versionsPanel(a, s),
     ];
   }
@@ -311,7 +320,7 @@
     const c = (a.ctx = a.ctx || {}), save = () => put("app-" + a.id, a), notes = (c.notes = c.notes || []);
     const ms = mats(), picked = c.mats ? ms.filter((m) => c.mats.includes(m.id) || m.voice).length : ms.length;
     const unapprove = () => { if (c.approved) { c.approved = false; c.approvedAt = null; } save(); };
-    const sum = [KIND_LABEL[c.kind || ""] === "Not set" ? "kind not set" : KIND_LABEL[c.kind], c.approved ? `${notes.length} funder notes approved` : notes.length ? `${notes.length} notes not approved yet` : "no funder notes", String(c.angle || "").trim() ? "my angle written" : "no angle", `${picked} of ${ms.length} materials`, `rewriting: ${c.rewrite ? "uses notes" : "off"}`].join(" · ");
+    const sum = [KIND_LABEL[c.kind || ""] === "Not set" ? "kind not set" : KIND_LABEL[c.kind], c.approved ? `${notes.length} funder notes approved` : notes.length ? `${notes.length} notes not approved yet` : "no funder notes", String(c.angle || "").trim() ? "my angle written" : "no angle", `${picked} of ${ms.length} materials${cvItem() ? " + CV" : ""}`, `rewriting: ${[c.rewrite ? "uses notes" : "", cvApproved() && c.cvRewrite ? "uses CV" : ""].filter(Boolean).join(" and ") || "off"}`].join(" · ");
     const kind = h("select", { onchange: (e) => { c.kind = e.target.value; save(); draw(); } }, Object.entries(KIND_LABEL).map(([k, l]) => h("option", { value: k, selected: (c.kind || "") === k }, l)));
     const noteRow = (n, i) => h("div", { class: "note" }, h("div", { class: "row" },
         h("select", { "aria-label": "Kind of note", onchange: (e) => { n.kind = e.target.value; unapprove(); draw(); } }, Object.entries(NOTE_LABEL).map(([k, l]) => h("option", { value: k, selected: n.kind === k }, l))),
@@ -333,13 +342,85 @@
         h("div", {},
           field("My angle for this funder", c.angle, (v) => { c.angle = v; save(); }, { area: true, rows: 5, help: "In your own words: why you fit, what to stress, what to play down, and funder terms you won't adopt. Claude never writes this." }),
           h("p", {}, h("strong", {}, "Materials this application searches")),
-          ms.length ? ms.map((m) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: m.voice || !c.mats || c.mats.includes(m.id), disabled: !!m.voice, onchange: (e) => { const cur = c.mats || ms.map((x) => x.id); c.mats = e.target.checked ? [...new Set([...cur, m.id])] : cur.filter((x) => x !== m.id); save(); draw(); } }), m.name, m.voice ? h("span", { class: "soft" }, " (writing sample, always used for voice)") : null)) : h("p", { class: "soft" }, "No materials yet."))),
+          ms.length ? ms.map((m) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: m.voice || !c.mats || c.mats.includes(m.id), disabled: !!m.voice, onchange: (e) => { const cur = c.mats || ms.map((x) => x.id); c.mats = e.target.checked ? [...new Set([...cur, m.id])] : cur.filter((x) => x !== m.id); save(); draw(); } }), m.name, m.voice ? h("span", { class: "soft" }, " (writing sample, always used for voice)") : null)) : h("p", { class: "soft" }, "No materials yet."), cvItem() ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: true, disabled: true }), "My CV", h("span", { class: "soft" }, cvApproved() ? " (always searched, entry by entry)" : " (always searched; approve its entries in My materials)")) : null)),
       notes.length ? h("div", {}, h("h3", {}, `Funder notes (${notes.length})`), h("p", { class: "soft" }, c.approved ? `Approved ${c.approvedAt ? when(c.approvedAt) : ""}. Any edit means approving again.` : "Not used until you approve them. Check each against the call; change or delete what's wrong, and add what's missing."),
         notes.map(noteRow), h("div", { class: "row" }, c.approved ? null : btn("Approve these notes", () => { c.notes = notes.filter((n) => String(n.text || "").trim()); c.approved = true; c.approvedAt = Date.now(); save(); draw(); }, "main"))) : null,
-      h("div", { class: "note" }, h("h3", { style: "margin-top:0" }, "Use these notes when Claude suggests changes"),
+      eligPanel(a),
+      h("div", { class: "note" }, h("h3", { style: "margin-top:0" }, "When Claude suggests changes"),
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!c.rewrite, disabled: !!busy, onchange: (e) => { c.rewrite = e.target.checked; save(); draw(); } }), "Also use the funder notes and my angle for Suggest changes, fitting a new passage, and the AI draft"),
-        h("p", { class: "soft" }, "Off by default. Questions, templates, Adapt old text, and the fit check use them either way. When this is on, Claude is told not to borrow the funder's wording, and Apply warns you about any change that copies it.")));
+        h("p", { class: "soft" }, "Off by default. Questions, templates, Adapt old text, and the fit check use them either way. When this is on, Claude is told not to borrow the funder's wording, and Apply warns you about any change that copies it."),
+        cvApproved() ? [h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!c.cvRewrite, disabled: !!busy, onchange: (e) => { c.cvRewrite = e.target.checked; save(); draw(); } }), "Also use my CV background for Suggest changes, fitting a new passage, and the AI draft"),
+          h("p", { class: "soft" }, "Off by default. Questions, templates, Adapt old text, and the fit check use it either way. Your CV is searched either way, and Apply warns you about any change that names something not in your CV or materials.")] : h("p", { class: "soft" }, "Your CV can be used here too, once you add it and approve its entries in My materials.")));
   }
+  // 1.12: eligibility check (CV entries against approved eligibility notes). Changes nothing.
+  function eligPanel(a) {
+    const c = a.ctx || {}, cv = cvApproved(), rules = c.approved ? (c.notes || []).filter((n) => n.kind === "eligibility") : [];
+    if (!cv || !rules.length) return h("p", { class: "soft" }, "Eligibility check: needs approved CV entries (My materials) and approved eligibility notes here.");
+    const e = c.elig, mark = { met: ["ok", "Met"], unclear: ["soft", "Unclear"], "possible mismatch": ["bad", "Possible mismatch"] };
+    return h("div", {}, h("h3", {}, "Eligibility check (can you apply?)"), h("p", { class: "soft" }, "Not about your writing. Claude compares your approved CV entries with the eligibility notes, and changes nothing. One request. Claude's reading, not a ruling: check the funder's own rules."),
+      h("div", { class: "row" }, btn(e ? "Check eligibility again" : "Check eligibility", () => eligNow(a), null, { disabled: !!busy || !sample })),
+      e ? h("div", {}, h("p", { class: "soft" }, `Checked ${when(e.at)}.`), e.items.length ? h("ul", { class: "checks" }, e.items.map((x) => h("li", {}, h("strong", { class: mark[x.status][0] }, mark[x.status][1] + ": "), x.rule, x.entry ? h("span", { class: "soft" }, ` (CV: “${x.entry}”)`) : null, x.why ? h("span", {}, ". " + x.why) : null))) : h("p", { class: "soft" }, "No rule about the applicant was found.")) : null);
+  }
+  const eligNow = (a) => working("Comparing your CV with the eligibility notes…", async () => {
+    const c = a.ctx, cv = cvApproved(), notes = (c.notes || []).filter((n) => n.kind === "eligibility");
+    const run = await record("eligibility", { version: "tool", where: `${a.name}: eligibility` }, (log) => C.eligibilityCheck({ entries: cv.entries, notes, ask, log }));
+    const r = run.result;
+    if (r.type !== "eligibility") { ui.msg = r.text; return; }
+    c.elig = { at: Date.now(), items: r.items }; put("app-" + a.id, a);
+  });
+  // ---------- My CV (1.12) ----------
+  const CV_LABEL = { education: "Education", position: "Position", award: "Award or fellowship", publication: "Publication", talk: "Talk", teaching: "Teaching", service: "Service", skill: "Skill", other: "Other" };
+  function setCv(raw, name) {
+    const old = cvItem();
+    if (old) { put("cvold-" + old.at, { ...old, k: "cvold" }); all("cvold").sort((x, y) => y.at - x.at).slice(3).forEach((x) => drop("cvold-" + x.at)); }
+    put("cv", { k: "cv", raw, name, at: Date.now(), restored: [], entries: [], approved: false, approvedAt: null });
+    ui.cvOpen = true; ui.msg = "CV saved. Check what was removed, then ask for entries.";
+  }
+  function cvBox() {
+    const c = cvItem(), save = () => put("cv", c);
+    const file = h("input", { type: "file", accept: ".pdf,.docx,.txt,.md", onchange: async () => {
+      const f = file.files[0]; if (!f) return;
+      ui.msg = `Reading ${f.name}…`; draw();
+      try { const r = await readFile(f); if (r.text) setCv(r.text, f.name); else ui.msg = r.warn; } catch (e) { ui.msg = `${f.name} couldn't be read. ${e.message || ""} Paste its text instead.`; }
+      draw();
+    } });
+    const paste = ui.cvPaste !== undefined ? h("div", {}, field("Paste your CV", ui.cvPaste, (v) => { ui.cvPaste = v; }, { area: true, rows: 8 }), h("div", { class: "row" }, btn("Save CV", () => { if (String(ui.cvPaste).trim()) { setCv(ui.cvPaste.trim(), "Pasted CV"); ui.cvPaste = undefined; } draw(); }, "main"), btn("Cancel", () => { ui.cvPaste = undefined; draw(); }, "quiet"))) : null;
+    const add = h("div", { class: "row" }, h("label", { class: "grow" }, c ? "Replace with a new CV (the old one is kept)" : "Upload my CV (PDF, Word, or text)", file), btn("Paste my CV instead", () => { ui.cvPaste = ""; draw(); }, "quiet"));
+    if (!c) return h("details", { class: "rules", open: true }, h("summary", {}, h("strong", {}, "My CV"), " (none yet)"),
+      h("p", { class: "soft" }, "One CV for every application. Apply removes contact details and references before anything is sent to Claude. Then Claude splits it into entries you check and approve."), add, paste);
+    const cl = cvClean(), entries = (c.entries = c.entries || []), olds = all("cvold").sort((x, y) => y.at - x.at);
+    const unapprove = () => { c.approved = false; c.approvedAt = null; save(); };
+    const entryRow = (e, i) => h("div", { class: "note" }, h("div", { class: "row" },
+        h("select", { "aria-label": "Kind of entry", onchange: (ev) => { e.kind = ev.target.value; unapprove(); draw(); } }, Object.entries(CV_LABEL).map(([k, l]) => h("option", { value: k, selected: e.kind === k }, l))),
+        field("", e.year, (v) => { e.year = v; unapprove(); }, { placeholder: "Year", wrap: "grow" }), btn("Delete", () => { entries.splice(i, 1); unapprove(); draw(); }, "quiet")),
+      field("", e.text, (v) => { e.text = v; unapprove(); }, { area: true, rows: 2 }),
+      e.quote ? h("p", { class: "soft" }, "From the CV: “" + e.quote + "”") : h("p", { class: "soft" }, "Written by you."));
+    const sum = [c.name || "CV", `${C.words(cl.text)} words`, `${cl.removed.length} lines removed`, c.approved ? `${entries.length} entries approved` : entries.length ? `${entries.length} entries not approved yet` : "no entries yet"].join(" · ");
+    return h("details", { class: "rules", open: !!ui.cvOpen, ontoggle: (ev) => { ui.cvOpen = ev.target.open; } }, h("summary", {}, h("strong", {}, "My CV"), ` (${sum})`),
+      h("p", { class: "soft" }, "Used for every application: searched entry by entry, given to Claude as a short background built from the entries you approve, used to check eligibility, and used to warn you when a suggested change names something not in your CV or materials."),
+      h("h3", {}, `Removed before anything is sent (${cl.removed.length})`),
+      h("p", { class: "soft" }, "Apply removes emails, phone numbers, web links, the contact block above the first heading, and any References section. Claude never sees these lines. Put back any that aren't private."),
+      cl.removed.length ? h("ul", {}, cl.removed.map((x) => h("li", {}, h("span", { class: "soft" }, x.why + ": "), x.line, " ", btn("Put back", () => { c.restored = [...(c.restored || []), x.i]; unapprove(); draw(); }, "quiet")))) : h("p", { class: "soft" }, "Nothing was removed."),
+      (c.restored || []).length ? h("div", { class: "row" }, btn(`Remove again the ${c.restored.length} lines I put back`, () => { c.restored = []; unapprove(); draw(); }, "quiet")) : null,
+      h("details", {}, h("summary", {}, "The text Claude sees"), h("pre", {}, cl.text)),
+      h("h3", {}, `Entries (${entries.length})`),
+      h("p", { class: "soft" }, c.approved ? `Approved ${c.approvedAt ? when(c.approvedAt) : ""}. Any edit means approving again.` : "Until you approve entries, the CV is only searched, as plain text. Check each entry against your CV; change or delete what's wrong."),
+      h("div", { class: "row" }, btn(entries.length ? "Suggest entries again" : "Suggest entries from my CV", () => cvEntries(), null, { disabled: !!busy || !sample || C.words(cl.text) < 20 }), btn("Add an entry", () => { entries.push({ kind: "other", year: "", text: "" }); unapprove(); draw(); }, "quiet")),
+      entries.length ? h("details", { open: !c.approved }, h("summary", {}, c.approved ? "Show entries" : "Check these entries"), entries.map(entryRow)) : null,
+      entries.length && !c.approved ? h("div", { class: "row" }, btn("Approve these entries", () => { c.entries = entries.filter((e) => String(e.text || "").trim()); c.approved = true; c.approvedAt = Date.now(); save(); draw(); }, "main")) : null,
+      c.approved ? h("details", {}, h("summary", {}, "The background Claude gets (built from your entries)"), h("pre", {}, C.cvBackground(entries))) : null,
+      h("h3", {}, "Replace"), add, paste,
+      olds.length ? h("details", {}, h("summary", {}, `Earlier CVs (${olds.length})`), olds.map((o) => h("div", { class: "row" }, h("span", { class: "grow" }, `${o.name || "CV"}, ${when(o.at)}`), twoStep("Bring this back", "Press again; the current one is kept", () => { const cur = cvItem(); put("cvold-" + cur.at, { ...cur, k: "cvold" }); drop("cvold-" + o.at); put("cv", { ...o, k: "cv" }); draw(); }, "quiet")))) : null,
+      h("div", { class: "row" }, twoStep("Delete my CV", "Press again to delete it and earlier CVs", () => { drop("cv"); olds.forEach((o) => drop("cvold-" + o.at)); draw(); }, "quiet")));
+  }
+  const cvEntries = () => working("Splitting your CV into entries…", async () => {
+    const c = cvItem(), text = cvClean().text;
+    const run = await record("cv", { version: "tool", where: "My CV: entries" }, (log) => C.suggestCvEntries({ text, ask, log }));
+    const r = run.result;
+    if (r.type !== "entries") { ui.msg = r.text; return; }
+    c.entries = r.entries; c.approved = false; c.approvedAt = null; put("cv", c); ui.cvOpen = true;
+    ui.msg = `${r.entries.length} entries suggested${r.dropped.length ? `; ${r.dropped.length} left out because their quote wasn't in your CV` : ""}. Check them, then approve.`;
+  });
   const funderNotes = (a) => working("Reading the funder's call and suggesting notes…", async () => {
     const c = a.ctx, run = await record("funder", { version: "tool", where: `${a.name}: funder notes` }, (log) => C.suggestFunderNotes({ call: c.call, ask, log }));
     const r = run.result;
@@ -356,19 +437,55 @@
   });
   function fitPanel(a, s) {
     const f = s.fit, mark = { yes: ["ok", "Addressed"], partly: ["soft", "Partly"], no: ["bad", "Not addressed"], unverified: ["bad", "Claimed, but its quote isn't in the draft"] };
-    return h("div", {}, h("h3", {}, "Fit check"), h("p", { class: "soft" }, "Claude reads your draft against the section's instructions and the approved funder notes, and changes nothing. One request. Claude's reading, not proof: the quotes are checked, the judgments aren't."),
+    return h("div", {}, h("h3", {}, "Fit check (after writing)"), h("p", { class: "soft" }, "Does the draft answer what the funder asks? Claude reads your draft against the section's instructions and the approved funder notes, and changes nothing. One request. Claude's reading, not proof: the quotes are checked, the judgments aren't."),
       h("div", { class: "row" }, btn(f ? "Check fit again" : "Check fit", () => fitNow(a, s), null, { disabled: !!busy || !sample })),
       f ? h("div", {}, h("p", { class: "soft" }, `Checked ${when(f.at)}. Edits since then aren't reflected.`), h("ul", { class: "checks" }, f.items.map((x) => h("li", {}, h("strong", { class: mark[x.status][0] }, mark[x.status][1] + ": "), x.asks, x.quote ? h("span", { class: "soft" }, ` (“${x.quote}”)`) : null, x.missing && x.status !== "yes" ? h("span", {}, ". Missing: " + x.missing) : null)))) : null);
   }
+  // ---------- 1.13: questions from a form, and drafting all answers ----------
+  function formPanel(a, go) {
+    if (ui.form === undefined) return null;
+    const qs = ui.formQs;
+    return h("div", { class: "note" }, h("h3", { style: "margin-top:0" }, "Add questions from a form"),
+      h("p", { class: "soft" }, "Paste the form's questions. Apply splits them at numbers (1., 2., Q3) or blank lines, and reads a word limit written in a question, such as “(250 words)”. No AI. Check the split, then each question becomes a section."),
+      field("The form's questions", ui.form, (v) => { ui.form = v; }, { area: true, rows: 6 }),
+      h("div", { class: "row" }, btn("Split into questions", () => { ui.formQs = C.parseForm(ui.form); draw(); }, "main"), btn("Cancel", () => { ui.form = undefined; ui.formQs = null; draw(); }, "quiet")),
+      qs ? (qs.length ? h("div", {}, h("p", {}, h("strong", {}, `${qs.length} questions`)), qs.map((q, i) => h("div", { class: "note" },
+          h("div", { class: "row" }, field("Section name", q.title, (v) => { q.title = v; }, { wrap: "grow" }), field("Min words", q.min, (v) => { q.min = v; }, { type: "number" }), field("Max words", q.max, (v) => { q.max = v; }, { type: "number" }), btn("Leave out", () => { qs.splice(i, 1); draw(); }, "quiet")),
+          field("Question (the funder's instructions)", q.instructions, (v) => { q.instructions = v; }, { area: true, rows: 2 }))),
+        h("div", { class: "row" }, btn(`Add ${qs.length} section${qs.length === 1 ? "" : "s"}`, () => { const empty = a.sections.length === 1 && !textOf(a.sections[0]).trim() && !(a.sections[0].instructions || "").trim(); if (empty) a.sections = []; qs.forEach((q) => a.sections.push({ ...newSection(), title: q.title, instructions: q.instructions, min: q.min, max: q.max })); ui.form = undefined; ui.formQs = null; go(empty ? 0 : a.sections.length - qs.length); saveApp(); ui.msg = `Added ${qs.length} sections. Use Draft all answers to draft them, or work on each one.`; draw(); }, "main"))) : h("p", { class: "bad" }, "No questions found. Number them, or put a blank line between them.")) : null);
+  }
+  const toDraft = (a) => a.sections.filter((x) => !x.proposal && !textOf(x).trim() && String(x.instructions || "").trim());
+  function allPanel(a) {
+    if (!ui.allAsk) return null;
+    const ws = toDraft(a), skip = a.sections.length - ws.length;
+    return h("div", { class: "note" }, h("h3", { style: "margin-top:0" }, "Draft all answers"),
+      ws.length ? [h("p", {}, `Draft ${ws.length} answer${ws.length === 1 ? "" : "s"}, about ${ws.length * 2} requests: ${ws.map((x) => x.title || "Untitled").join("; ")}.`),
+        h("p", { class: "soft" }, `Each uses Write an AI draft (your own sentences first) and waits for your review in its section.${skip ? ` ${skip} section${skip === 1 ? " is" : "s are"} skipped because ${skip === 1 ? "it already has" : "they already have"} a draft, a review, or no funder's instructions.` : ""} You can stop partway; drafted answers are kept.`),
+        h("div", { class: "row" }, btn("Start", () => draftAll(a), "main", { disabled: !!busy || !sample }), btn("Cancel", () => { ui.allAsk = false; draw(); }, "quiet"))]
+      : [h("p", { class: "soft" }, "Nothing to draft: every section already has a draft or a review, or has no funder's instructions."), btn("Close", () => { ui.allAsk = false; draw(); }, "quiet")]);
+  }
+  const draftAll = (a) => working("Drafting answers…", async () => {
+    const ws = toDraft(a), notes = [];
+    ui.allAsk = false;
+    for (let i = 0; i < ws.length; i++) {
+      if (busy.ctl.signal.aborted) break;
+      busy.label = `Drafting answer ${i + 1} of ${ws.length}: ${ws[i].title || "Untitled"}…`; draw();
+      const m = await draftOne(a, ws[i]);
+      if (m) notes.push(`${ws[i].title || "Untitled"}: ${m}`);
+    }
+    const done = ws.filter((x) => x.proposal).length;
+    ui.reviewMsg = ""; saveApp();
+    ui.msg = `${done} of ${ws.length} answers drafted and waiting for your review in their sections.` + (busy.ctl.signal.aborted ? " Stopped." : "") + (notes.length ? " " + notes.join(" ") : "");
+  });
   function rulesPanel(a, s) {
     const save = saveApp, conflict = h("div", {});
     const recheck = () => conflict.replaceChildren(...C.limitProblems(s).map((x) => h("p", { class: "bad" }, x)));
     recheck();
-    const sum = [s.min || s.max ? `${s.min ? s.min + "–" : "up to "}${s.max || "no maximum"} words` : "no limit", `${s.terms.length} ${s.terms.length === 1 ? "term" : "terms"} to keep`, `${s.claims.length} main ${s.claims.length === 1 ? "point" : "points"}`].join(", ");
+    const sum = [s.min || s.max ? `${s.min ? s.min + "–" : "up to "}${s.max || "no maximum"} words` : "no limit", `${s.terms.length} ${s.terms.length === 1 ? "term" : "terms"} to keep`, `${s.claims.length} ${s.claims.length === 1 ? "point" : "points"} of mine to keep`].join(", ");
     return h("details", { class: "rules", open: !(s.instructions || "").trim() }, h("summary", {}, h("strong", {}, "Section rules"), ` (${sum})`),
       h("div", { class: "two" }, h("div", {}, field("Section name", s.title, (v) => { s.title = v; save(); }, { help: "As the funder calls it, such as \u201cResearch statement.\u201d" }), field("Funder's instructions for this section", s.instructions, (v) => { s.instructions = v; save(); recheck(); }, { area: true, rows: 5, help: "Paste the funder's prompt and rules. Claude reads them, and search uses their words to find your passages." }),
           h("div", { class: "row" }, field("Minimum words", s.min, (v) => { s.min = v; save(); recheck(); }, { wrap: "grow", type: "number" }), field("Maximum words", s.max, (v) => { s.max = v; save(); recheck(); }, { wrap: "grow", type: "number" })), h("p", { class: "hint" }, "Leave blank if there's no limit. Apply warns you if the instructions give a different limit."), conflict),
-        h("div", {}, field("Terms to keep exactly, one per line", lines(s.terms), (v) => { s.terms = fromLines(v); save(); }, { area: true, rows: 3, help: "Your key concepts or names, which Claude must not reword. Apply checks that they're still in the draft." }), field("Main points to keep, one per line", lines(s.claims), (v) => { s.claims = fromLines(v); save(); }, { area: true, rows: 3, help: "Points the section must still make after any change. Claude is told to keep them, and you confirm each one under Checks and finishing. Write them as short notes: Claude may copy their wording." }),
+        h("div", {}, field("Terms to keep exactly, one per line", lines(s.terms), (v) => { s.terms = fromLines(v); save(); }, { area: true, rows: 3, help: "Your key concepts or names, which Claude must not reword. Apply checks that they're still in the draft." }), field("My points to keep, one per line", lines(s.claims), (v) => { s.claims = fromLines(v); save(); }, { area: true, rows: 3, help: "Points the section must still make after any change. Claude is told to keep them, and you confirm each one under Checks and finishing. Write them as short notes: Claude may copy their wording." }),
           h("div", { class: "row" }, field("Application name", a.name, (v) => { a.name = v; save(); }, { wrap: "grow" }), field("Deadline", a.deadline, (v) => { a.deadline = v; save(); }, { wrap: "grow", help: "For your reference. Apply doesn't use it." })),
           h("div", { class: "row" }, twoStep("Delete this section", "Press again to delete", () => { if (a.sections.length > 1) { drop("map-" + s.id); a.sections.splice(a.sections.indexOf(s), 1); ui.sec = 0; save(); } else ui.msg = "An application needs at least one section."; draw(); }, "quiet"),
             twoStep("Delete application", "Press again to delete", () => { a.sections.forEach((x) => drop("map-" + x.id)); drop("app-" + a.id); ui.app = (apps()[0] || {}).id || null; draw(); }, "quiet")))));
@@ -393,7 +510,7 @@
     const log = () => `Apply change log\n${a.name}: ${s.title}\n\n` + ((s.changeLog || []).map((x, i) => `${i + 1}. ${when(x.at)} ${x.mine !== undefined ? "MY WORDING: " + (x.mine.trim() || "(removed)") : x.accepted ? "ACCEPTED" : "KEPT MINE"}\n   Mine: ${x.before.trim() || "(nothing)"}\n   Suggested: ${x.after.trim() || "(remove)"}`).join("\n") || "No AI changes.") + `\n\n${ownerLine(s)}`;
     return h("details", { class: "rules" }, h("summary", {}, h("strong", {}, "Checks and finishing"), bad ? h("span", { class: "bad" }, ` (${bad} to fix)`) : " (code checks are fine)"),
       checkList(cs), h("div", { class: "row" }, btn("Check again", draw, "quiet")), h("p", { class: "soft" }, "Apply checks author–year citations against your Zotero list. It can't check footnotes, so check those yourself."),
-      s.claims.length ? h("div", {}, h("h3", {}, "I checked that each main point is still in the draft"), s.claims.map((c) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!s.claimsOk[c], onchange: (e) => { s.claimsOk[c] = e.target.checked; saveApp(); } }), c))) : null,
+      s.claims.length ? h("div", {}, h("h3", {}, "I checked that each of my points is still in the draft"), s.claims.map((c) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!s.claimsOk[c], onchange: (e) => { s.claimsOk[c] = e.target.checked; saveApp(); } }), c))) : null,
       fitPanel(a, s),
       h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!s.submit, onchange: (e) => { s.submit = e.target.checked; saveApp(); } }), "I would submit this section."),
       h("div", { class: "row" }, btn("Download change log", () => saveFile("change-log.txt", log()))));
@@ -458,7 +575,7 @@
   const suggest = (a, s) => working("Working on suggested changes. Your draft stays as it is…", async () => {
     const section = withCtx(a, asDraft(s)), source = textOf(s);
     const vn = notesFor(a), ver = vn.length ? "exp2" : "baseline"; // with no notes in use, this is exactly the Baseline
-    const run = await record("assemble", { version: ver, ...(vn.length ? { voiceNotes: vn.length } : {}), where: `${a.name}: ${s.title}${vn.length ? ", with voice notes" : ""}${ctxOf(a).rewrite && C.hasCtx({ ctx: ctxOf(a) }) ? ", with funder notes" : ""}` }, (log) => C.assemble({ section, docs: appDocs(a), bib: bib(), version: ver, ...(vn.length ? { voiceNotes: vn } : {}), ask, log }));
+    const run = await record("assemble", { version: ver, ...(vn.length ? { voiceNotes: vn.length } : {}), where: `${a.name}: ${s.title}${vn.length ? ", with voice notes" : ""}${ctxOf(a).rewrite && C.hasCtx({ ctx: ctxOf(a) }) ? ", with funder notes" : ""}${cvApproved() && a.ctx && a.ctx.cvRewrite ? ", with CV" : ""}` }, (log) => C.assemble({ section, docs: appDocs(a), bib: bib(), version: ver, ...(vn.length ? { voiceNotes: vn } : {}), ask, log }));
     const r = run.result;
     if (r.type !== "draft") ui.msg = (r.type === "ask" ? "Apply needs your answer: " : "") + r.text;
     else if (textOf(s) !== source) ui.msg = "You changed the draft while Claude was working, so these suggestions were set aside. Press Suggest changes again.";
@@ -488,9 +605,10 @@
   }
   function review(a, s) {
     const p = s.proposal, ch = C.changes(p.segs), left = p.decisions.filter((d) => d === null).length, rs = asDraft(s);
+    const known = cvItem() ? C.knownWords([p.reference || "", p.source || "", cvClean().text, ...appDocs(a).map((d) => d.text)]) : null;
     const ref = p.reference || p.source || "", fresh = p.what === "an AI draft" ? [] : C.newSentences(p.text || "", p.source || ""), samples = C.voiceSamples(docs());
     const lostAt = (k) => ((p.ideas && p.ideas.list) || []).filter((x) => x.status !== "kept" && C.ideaChange(p.segs, x.quote) === k).map((x) => (x.status === "missing" ? "May drop an idea: " : "May weaken an idea: ") + x.idea);
-    const risk = ch.map((g, k) => [...C.riskOf(p, k, rs), ...C.extraWarnings(g, ref, samples, fresh, funderText(a)), ...lostAt(k)]), n = (f) => p.decisions.filter(f).length;
+    const risk = ch.map((g, k) => g.owner === "reused" && !g.del.trim() ? [] : [...C.riskOf(p, k, rs), ...C.extraWarnings(g, ref, samples, fresh, funderText(a), known), ...(g.noSource ? ["New words with no source named"] : []), ...lostAt(k)]), n = (f) => p.decisions.filter(f).length;
     const step = (label) => { p.past = [...(p.past || []), { label, d: p.decisions.slice() }].slice(-40); };
     const undo = () => { const x = p.past.pop(); p.decisions = x.d; ui.edit = null; ui.seg = null; ui.reviewMsg = `Undone: ${x.label}.`; saveApp(); draw(); };
     const decide = (v) => { step(`${v === true ? "Accept" : v === false ? "Keep mine" : v === null ? "Undecide" : "Your wording"} (change ${ui.seg + 1})`); ui.reviewMsg = ""; p.decisions[ui.seg] = v; ui.edit = null; if (v !== null) { const next = p.decisions.indexOf(null, ui.seg), any = p.decisions.indexOf(null); ui.seg = next >= 0 ? next : any >= 0 ? any : null; } saveApp(); draw(); };
@@ -501,7 +619,7 @@
         const t = h("textarea", { id: "edit-change", rows: 3, value: ui.edit, "aria-label": "Your wording", oninput: () => (ui.edit = t.value) });
         return h("span", { class: "pop" }, t, h("span", { class: "row" }, btn("Use my wording", () => decide({ edit: ui.edit }), "main"), btn("Cancel", () => { ui.edit = null; draw(); })));
       }
-      return h("span", { class: "pop", role: "group", "aria-label": `Change ${k + 1} of ${ch.length}` }, risk[k].length ? h("span", { class: "bad" }, "Look closely. " + risk[k].join(". ") + ".") : null, h("span", { class: "row" },
+      return h("span", { class: "pop", role: "group", "aria-label": `Change ${k + 1} of ${ch.length}` }, risk[k].length ? h("span", { class: "bad" }, "Look closely. " + risk[k].join(". ") + ".") : null, g.owner ? h("span", { class: "soft" }, " " + (g.owner === "reused" ? `Your own sentence, from ${g.src}.` : `Claude's words.${g.src ? " Based on: " + g.src + "." : ""}`)) : null, h("span", { class: "row" },
         btn("Accept", () => decide(true), "main", { id: "accept-change" }), btn("Keep mine", () => decide(false)), btn("Edit", () => { ui.edit = g.ins; draw(); const e = $("edit-change"); if (e) e.focus(); }),
         p.decisions[k] !== null ? btn("Undecide", () => decide(null), "quiet") : null, btn("Close", () => { ui.seg = null; ui.edit = null; draw(); }, "quiet")));
     };
@@ -517,7 +635,7 @@
     return [h("h2", {}, "My draft: reviewing changes"),
       p.problems.length ? h("div", { class: "note warn" }, h("p", {}, p.what === "the new passage" ? "These edits would cause a problem." : "Apply tried twice and couldn't fix this. What should change, or what can be cut?"), p.problems.map((x) => h("p", {}, x))) : null,
       h("p", {}, h("strong", {}, `${left} of ${ch.length} changes left`), risky ? h("span", { class: "bad" }, ` · ${risky} to look at closely`) : null),
-      h("p", { class: "soft" }, `Suggestions for ${p.what || "your draft"}: ${n((d) => d === true)} accepted, ${n((d) => d === false)} kept yours, ${n((d) => d && typeof d.edit === "string")} in your wording.`),
+      h("p", { class: "soft" }, `Suggestions for ${p.what || "your draft"}: ${n((d) => d === true)} accepted, ${n((d) => d === false)} kept yours, ${n((d) => d && typeof d.edit === "string")} in your wording.`), p.note ? h("p", { class: "soft" }, p.note) : null,
       h("p", { class: "legend soft" }, h("span", { class: "key add" }, "suggested"), h("span", { class: "key cut" }, "would be removed"), h("span", { class: "key risk" }, "look closely")),
       h("p", { class: "soft" }, "Click a marked change to decide. Approve all accepts only small wording and grammar fixes. Anything that might change your meaning is left for you, including wording that may add a claim, copy a writing sample, or drop an idea."),
       ideasBox(p),
@@ -530,7 +648,8 @@
     const p = s.proposal, ai = C.withoutEdits(p.segs, p.decisions), mine = C.applyDecisions(p.segs, p.decisions);
     const log = C.changes(p.segs).map((g, i) => ({ at: Date.now(), before: g.del, after: g.ins, accepted: p.decisions[i] === true, mine: p.decisions[i] && typeof p.decisions[i].edit === "string" ? p.decisions[i].edit : undefined }));
     if (p.decisions.some((d) => d !== false)) snapshot(s, "Before accepting changes");
-    s.parts = C.editParts(C.editParts(p.parts, ai, "ai"), mine, "me");
+    const ch0 = C.changes(p.segs), reusedOnly = C.applyDecisions(p.segs, p.decisions.map((d, k) => d === true && ch0[k].owner === "reused")); // 1.13: my own sentences stay mine
+    s.parts = C.editParts(C.editParts(C.editParts(p.parts, reusedOnly, "reused"), ai, "ai"), mine, "me");
     s.changeLog = [...(s.changeLog || []), ...log].slice(-400);
     const run = items.get("run-" + p.runId);
     if (run) { run.events.push({ step: "my decisions", at: Date.now(), data: { accepted: log.filter((x) => x.accepted).length, edited: log.filter((x) => x.mine !== undefined).length, rejected: log.filter((x) => !x.accepted && x.mine === undefined).length, changes: log } }, { step: "final checks", at: Date.now(), data: { checks: C.check(mine, asDraft(s), bib(), p.source), ownership: C.countOwners(s.parts) } }); put("run-" + run.id, run); }
@@ -539,15 +658,16 @@
 
   // ---------- Tools ----------
   function tools(a, s) {
+    if (OLD_TOOL[s.tool]) s.tool = OLD_TOOL[s.tool];
     const cur = TOOLS[s.tool] ? s.tool : "interview";
     return [h("div", { class: "row", role: "group", "aria-label": "Add to my draft with" }, Object.entries(TOOLS).map(([k, v]) => btn(v, () => { s.tool = k; ui.add = null; saveApp(); draw(); }, null, { "aria-pressed": String(k === cur) }))),
-      { interview: interviewTool, madlibs: madlibsTool, adapt: adaptTool, hints: hintsTool, draft: draftTool }[cur](a, s)];
+      { interview: interviewTool, madlibs: madlibsTool, hints: hintsTool, draft: draftTool, plan: planTool }[cur](a, s)];
   }
   const me = (t) => [{ text: t.trim(), owner: "me" }];
   function interviewTool(a, s) {
     const qa = s.qa, last = qa[qa.length - 1], has = textOf(s).trim();
     const basis = (x, big = true) => [(x.badQuotes || []).length ? h("p", { class: "bad" }, "Not found in your materials: “" + x.badQuotes.join("”; “") + "”. Claude may have made up this quotation.") : null,
-      x.found === 0 ? h("p", { class: "bad" }, "No passage in your materials matched, so this question isn't based on your work. Check it before answering. Using words from your materials in the funder's instructions or main points helps.") : null,
+      x.found === 0 ? h("p", { class: "bad" }, "No passage in your materials matched, so this question isn't based on your work. Check it before answering. Using words from your materials in the funder's instructions or your points to keep helps.") : null,
       x.found > 0 && !(x.basis && x.basis.length) ? h("p", { class: "soft" }, `Search found ${x.found} passage${x.found === 1 ? "" : "s"}, but Claude didn't say it used any.`) : null,
       x.basis && x.basis.length ? h("details", { open: big }, h("summary", {}, `What this question is based on (${x.basis.length} passage${x.basis.length === 1 ? "" : "s"})`), x.basis.map((p) => h("div", { class: "note src" }, h("p", { class: "clamp", title: "Click to show all or less", onclick: (e) => e.currentTarget.classList.toggle("all") }, "“" + p.text + "”"), h("p", { class: "soft" }, [p.name, p.date].filter(Boolean).join(", "))))) : null];
     const item = (x, i, big) => h("div", { class: big ? "" : "note card" }, !big && x.a.trim() && !inDraft(s, x.a) && !wasAdded(s, x.a) ? h("p", { class: "tag" }, "Not in your draft yet") : null, big ? h("p", { class: "q" }, x.q) : h("p", {}, h("strong", {}, x.q)), basis(x, big),
@@ -555,8 +675,9 @@
       addButton(a, s, "qa" + i, "Add to my draft…", () => (x.a.trim() ? me(x.a) : []), { what: "an interview answer", done: inDraft(s, x.a) }) || h("p", { class: "soft" }, "Answer first. Then you can add it to your draft."),
       h("div", { class: "row" }, twoStep(big && !x.a.trim() ? "Skip this question" : "Remove this question", "Press again to remove it", () => { qa.splice(i, 1); ui.add = null; saveApp(); draw(); }, "quiet")));
     const loose = qa.filter((x) => x.a.trim() && !inDraft(s, x.a) && !wasAdded(s, x.a));
-    return [h("label", { class: "check" }, h("input", { type: "checkbox", checked: a.wideSearch !== false, disabled: !!busy, onchange: (e) => { a.wideSearch = e.target.checked; put("app-" + a.id, a); draw(); } }), "Wider search: Claude chooses the passages, so ones worded differently can be found (on by default since 1.10.2; one more request per question. Turn off for keyword search only)"),
-      has ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: s.askAboutDraft !== false, onchange: (e) => { s.askAboutDraft = e.target.checked; saveApp(); } }), "Let questions look at my draft for gaps") : null,
+    return [usesLine(a, s, "interview"), s.askFocus ? h("p", { class: "note" }, h("strong", {}, "Next question will be about: "), s.askFocus, " ", btn("Cancel", () => { s.askFocus = null; saveApp(); draw(); }, "quiet")) : null,
+      h("details", {}, h("summary", {}, "Question settings"), h("label", { class: "check" }, h("input", { type: "checkbox", checked: a.wideSearch !== false, disabled: !!busy, onchange: (e) => { a.wideSearch = e.target.checked; put("app-" + a.id, a); draw(); } }), "Wider search: Claude chooses the passages, so ones worded differently can be found (on by default since 1.10.2; one more request per question. Turn off for keyword search only)"),
+      has ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: s.askAboutDraft !== false, onchange: (e) => { s.askAboutDraft = e.target.checked; saveApp(); } }), "Let questions look at my draft for gaps") : null),
       last ? item(last, qa.length - 1, true) : h("p", {}, mats().length ? "Questions use passages from your materials when any match. Apply tells you when none do." : "Add materials first so questions can be about your work."),
       h("div", { class: "row" }, btn(qa.length ? "Next question" : "Ask me a question", () => { if (last && !last.a.trim()) { ui.msg = "Answer the question first, or skip it."; draw(); return; } question(a, s); }, last && last.a.trim() && loose.includes(last) ? null : "main", { disabled: !!busy || !sample })),
       loose.length > 1 ? h("div", {}, h("p", { class: "soft" }, `${loose.length} answers aren't in your draft yet.`), addButton(a, s, "qa-all", `Add all ${loose.length} to my draft…`, () => me(loose.map((x) => x.a.trim()).join("\n\n")), { what: "interview answers", also: () => loose.map((x) => x.a) })) : null,
@@ -565,28 +686,26 @@
   const question = (a, s) => working("Reading your materials and thinking of a question…", async () => {
     const section = withCtx(a, asDraft(s));
     section.draft = s.askAboutDraft !== false ? textOf(s) : "";
+    const focus = s.askFocus; // 1.15: "Ask me about this" from Reuse my writing
+    if (focus) section.instructions = `${section.instructions || ""}\n\n(The applicant asked for a question about this point of their outline: ${focus})`;
     const wide = a.wideSearch !== false, ver = wide ? "wide" : "baseline"; // 1.10.2: on unless turned off; off is exactly the Baseline
     const run = await record("question", { version: ver, where: `${a.name}: ${s.title}${wide ? ", wider search" : ""}` }, (log) => C.nextQuestion({ section, docs: appDocs(a), version: ver, ask, log }));
     const r = run.result;
+    if (focus && r.type === "question") s.askFocus = null;
     const found = ((run.events.find((e) => e.step === "search") || {}).data || {}).passages;
     if (r.type === "question") { s.qa.push({ q: r.text, a: "", basis: r.basis, badQuotes: r.badQuotes || [], ...(Array.isArray(found) ? { found: found.length } : {}) }); put("app-" + a.id, a); ui.msg = ""; ui.add = null; } else ui.msg = r.text;
   });
 
   // ---------- Drafts from my materials (1.9; added after my own use, not part of any experiment) ----------
-  function draftTool(a, s) {
-    const pk = s.pick, src = (x) => h("span", { class: "soft" }, ` (${[x.name, x.date].filter(Boolean).join(", ")})`);
-    const own = h("details", { class: "note card", open: !!pk }, h("summary", {}, h("strong", {}, "Start from my own sentences")),
-      h("p", { class: "soft" }, "Claude picks and orders sentences from your materials for this section. It writes no words: every sentence is yours, copied exactly."),
-      h("div", { class: "row" }, btn(pk ? "Find them again" : "Find my sentences", () => pickMine(a, s), pk ? null : "main", { disabled: !!busy || !sample || !mats().length })),
-      pk ? h("div", {}, h("p", {}, h("strong", {}, `${pk.sentences.length} of your sentences, ${pk.words} words`), pk.overLimit ? h("span", { class: "soft" }, ` · ${pk.overLimit} left out to stay within the limit`) : null),
-        h("ol", { class: "page" }, pk.sentences.map((x) => h("li", {}, x.text, src(x)))),
-        pk.gaps.length ? h("div", {}, h("p", { class: "soft" }, "Still missing, by Claude's reading. Use Interview or write these yourself:"), h("ul", {}, pk.gaps.map((g) => h("li", { class: "soft" }, g)))) : null,
-        addButton(a, s, "pick", "Add to my draft…", () => [{ text: pk.sentences.map((x) => x.text).join(" "), owner: "reused" }], { what: "my own sentences", done: inDraft(s, pk.sentences.map((x) => x.text).join(" ")) })) : null);
-    const ai = h("details", { class: "note card" }, h("summary", {}, h("strong", {}, "Write a first draft with AI")),
-      h("p", { class: "soft" }, "Claude writes new sentences from your materials and your current draft. Every sentence comes to you as a suggested change to accept, edit, or refuse, and accepted words count as AI words in Who wrote this draft. Check each fact against your materials. Where your materials say nothing, it writes [MISSING: …] instead of inventing."),
-      h("div", { class: "row" }, btn("Write an AI draft", () => aiDraft(a, s), null, { disabled: !!busy || !sample || (!mats().length && !textOf(s).trim()) })));
-    return [h("p", { class: "soft" }, "Two optional ways to start a draft for this section from what you've uploaded."), own, ai];
+  function draftTool(a, s) { // 1.15: Draft with AI (the quick route, no plan), with "Ask my own question" inside
+    const ai = h("div", { class: "note card" }, h("strong", {}, "A first draft of this section"),
+      h("p", { class: "soft" }, "Your own sentences where they fit, copied exactly; Claude writes the joins and gaps and names a source for each. Every piece comes to you as a suggested change. About 2 requests."),
+      h("div", { class: "row" }, btn("Write an AI draft", () => aiDraft(a, s), "main", { disabled: !!busy || !sample || (!mats().length && !textOf(s).trim()) })),
+      h("details", {}, h("summary", {}, "How this works"), h("p", { class: "soft" }, "Claude chooses up to 16 passages, adds your interview answers and CV entries, and builds the draft as pieces: “use your sentence 2.3” (code copies it exactly, and it stays yours) or new words with the passages they rest on. Where your materials say nothing, it writes [MISSING: …]. To choose the passages and their order yourself, use Reuse my writing.")));
+    const own = h("details", { class: "note", open: !!s.askAnswer }, h("summary", {}, h("strong", {}, "Ask my own question instead")), askTool(a, s));
+    return [usesLine(a, s, "draft"), ai, own];
   }
+
   const pickMine = (a, s) => working("Choosing your own sentences for this section…", async () => {
     const run = await record("pick", { version: "tool", where: `${a.name}: ${s.title}, my own sentences` }, (log) => C.pickOwnSentences({ section: withCtx(a, asDraft(s)), draft: textOf(s), docs: appDocs(a), ask, log }));
     const r = run.result;
@@ -595,18 +714,199 @@
   });
   const aiDraft = (a, s) => working("Writing a first draft from your materials. Your draft stays as it is…", async () => {
     const source = textOf(s);
-    const run = await record("aidraft", { version: "tool", where: `${a.name}: ${s.title}, AI draft` }, (log) => C.writeAiDraft({ section: withCtx(a, asDraft(s)), draft: source, docs: appDocs(a), bib: bib(), ask, log }));
+    const r = await draftOne(a, s);
+    if (r) ui.msg = r;
+  });
+  // 1.13: one answer, built from my own sentences first. Returns a message if nothing was proposed.
+  async function draftOne(a, s) {
+    const source = textOf(s), vn = notesFor(a);
+    const run = await record("aidraft", { version: "tool", build113: "draftAnswer", where: `${a.name}: ${s.title}, AI draft${vn.length ? ", with voice notes" : ""}` }, (log) => C.draftAnswer({ section: withCtx(a, asDraft(s)), draft: source, docs: appDocs(a), bib: bib(), ask, log, voiceNotes: vn }));
     const r = run.result;
-    if (r.type !== "draft") ui.msg = r.text;
-    else if (textOf(s) !== source) ui.msg = "You changed the draft while Claude was working, so the AI draft was set aside. Try again.";
-    else if (!C.changes(r.segs).length) ui.msg = "Claude's draft matched yours, so there is nothing to review.";
-    else { propose(a, s, r, run, "an AI draft"); if (r.missing) ui.reviewMsg = `${r.missing} [MISSING] marker${r.missing === 1 ? "" : "s"}: your materials didn't cover everything the funder asks for.`; }
+    if (r.type !== "draft") return r.text;
+    if (textOf(s) !== source) return "You changed the draft while Claude was working, so the AI draft was set aside. Try again.";
+    if (!C.changes(r.segs).length) return "Claude's draft matched yours, so there is nothing to review.";
+    propose(a, s, r, run, "an AI draft");
+    s.proposal.note = `${r.mineShare}% of this draft is your own sentences, copied exactly; the rest is Claude's words.` + (r.missing ? ` ${r.missing} [MISSING] marker${r.missing === 1 ? "" : "s"}: your materials didn't cover everything the funder asks for.` : "") + (r.unknown && r.unknown.length ? ` ${r.unknown.length} reference${r.unknown.length === 1 ? "" : "s"} to sentences that don't exist were dropped.` : "");
+    saveApp();
+    return "";
+  }
+  // ---------- 1.14: Library (My materials) and Reuse plan (Think) ----------
+  const LIB_LABEL = { summary: "Summary", question: "Research question", method: "Method", sources: "Sources and archives", motivation: "Motivation", significance: "Significance", impact: "Impact", plan: "Plan and timeline", background: "Background", bio: "About me", other: "Other" };
+  const marks = () => items.get("libmarks") || { k: "libmarks", fav: [], retired: [] };
+  const libOf = (m) => { const l = items.get("lib-" + m.id); return l && l.hash === hashOf(matText(m)) ? l : null; };
+  function libData() {
+    const labels = {}, mk = marks();
+    mats().forEach((m) => { const l = libOf(m); if (l) Object.entries(l.labels).forEach(([n, v]) => (labels[m.id + "#" + n] = v)); });
+    return { labels, fav: mk.fav, retired: mk.retired, funded: mats().filter((m) => m.funded).map((m) => m.id) };
+  }
+  const toggleMark = (kind, key) => { const mk = marks(), set = new Set(mk[kind]); set.has(key) ? set.delete(key) : set.add(key); if (kind === "fav") mk.retired = mk.retired.filter((x) => x !== key); if (kind === "retired") mk.fav = mk.fav.filter((x) => x !== key); mk[kind] = [...set]; put("libmarks", mk); draw(); };
+  function libraryPanel() {
+    const ms = mats().filter((m) => !m.voice || true), todo = ms.filter((m) => !libOf(m)), mk = marks();
+    const cost = todo.reduce((n, m) => n + Math.max(1, Math.ceil(C.chunk({ ...m, text: matText(m) }).length / 50)), 0);
+    const lab = libData().labels, filt = ui.libKind || "";
+    const entries = ms.flatMap((m) => C.chunk({ ...m, text: matText(m) }).map((p) => ({ key: m.id + "#" + p.n, docId: m.id, name: m.name, date: m.date, text: p.text, ...(lab[m.id + "#" + p.n] || { kind: "", topic: "" }) })));
+    const groups = C.variants(entries.filter((e) => e.kind)), inGroup = {};
+    groups.forEach((g, i) => g.forEach((k) => (inGroup[k] = i + 1)));
+    const hitKeys = ui.libQ && ui.libQ.trim() ? new Set(C.search(ms.map((m) => ({ ...m, text: matText(m) })), ui.libQ, 60).map((p) => p.docId + "#" + p.n)) : null;
+    const shown = entries.filter((e) => (!filt || e.kind === filt) && (ui.libRetired || !mk.retired.includes(e.key)) && (!hitKeys || hitKeys.has(e.key)));
+    const card = (e) => h("div", { class: "note" }, h("p", {}, e.text.length > 400 ? e.text.slice(0, 400) + "…" : e.text),
+      h("p", { class: "soft" }, [e.name, e.date, e.kind ? LIB_LABEL[e.kind] : "not organised", e.topic, inGroup[e.key] ? `variant group ${inGroup[e.key]}` : "", mk.fav.includes(e.key) ? "★ favourite" : "", mk.retired.includes(e.key) ? "retired" : ""].filter(Boolean).join(" · ")),
+      h("div", { class: "row" }, btn(mk.fav.includes(e.key) ? "Unmark favourite" : "★ Favourite", () => toggleMark("fav", e.key), "quiet"), btn(mk.retired.includes(e.key) ? "Bring back" : "Retire (don't reuse)", () => toggleMark("retired", e.key), "quiet")));
+    return h("details", { class: "rules", open: !!ui.libOpen, ontoggle: (ev) => { ui.libOpen = ev.target.open; } }, h("summary", {}, h("strong", {}, "Library"), ` (${ms.length - todo.length} of ${ms.length} organised · ${groups.length} variant groups · ${mk.fav.length} favourites · ${mk.retired.length} retired)`),
+      h("p", { class: "soft" }, "Apply labels each passage of your materials by kind and topic, so Reuse plan can find the right one. Claude labels; code checks each label against a quote from the passage. Mark favourites, retire what you won't reuse, and tick which materials were funded. Variant groups are passages that say much the same thing in different documents (code only)."),
+      todo.length ? h("div", { class: "row" }, btn(`Organise ${todo.length} material${todo.length === 1 ? "" : "s"} (about ${cost} request${cost === 1 ? "" : "s"})`, () => organise(todo), "main", { disabled: !!busy || !sample })) : h("p", { class: "ok" }, "Everything is organised. A material is organised again after you edit it."),
+      h("h3", {}, "Funded"), ms.map((m) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!m.funded, onchange: (ev) => { put("mat-" + m.id, { ...m, funded: ev.target.checked }); draw(); } }), m.name, h("span", { class: "soft" }, " was funded"))),
+      h("h3", {}, "Browse"), h("div", { class: "row" }, h("label", { class: "grow" }, "Find", (() => { const q = h("input", { type: "search", value: ui.libQ || "", placeholder: "Words to find", onkeydown: (e) => { if (e.key === "Enter") { ui.libQ = q.value; ui.libMore = 0; draw(); } } }); return q; })()), h("label", { class: "grow" }, "Kind", h("select", { onchange: (ev) => { ui.libKind = ev.target.value; ui.libMore = 0; draw(); } }, h("option", { value: "" }, "All kinds"), Object.entries(LIB_LABEL).map(([k, l]) => h("option", { value: k, selected: filt === k }, l)))),
+        h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!ui.libRetired, onchange: (ev) => { ui.libRetired = ev.target.checked; draw(); } }), "Show retired")),
+      shown.slice(0, 30 + (ui.libMore || 0)).map(card), shown.length > 30 + (ui.libMore || 0) ? btn(`Show more (${shown.length - 30 - (ui.libMore || 0)} left)`, () => { ui.libMore = (ui.libMore || 0) + 30; draw(); }, "quiet") : null);
+  }
+  const organise = (todo) => working("Organising your materials…", async () => {
+    let n = 0;
+    for (const m of todo) {
+      if (busy.ctl.signal.aborted) break;
+      busy.label = `Organising ${++n} of ${todo.length}: ${m.name}…`; draw();
+      const doc = { ...m, text: matText(m) };
+      const run = await record("library", { version: "tool", where: `Library: ${m.name}` }, (log) => C.labelDoc({ doc, ask, log }));
+      if (run.result.type === "labels") put("lib-" + m.id, { k: "lib", matId: m.id, hash: hashOf(doc.text), at: Date.now(), labels: run.result.labels });
+    }
+    ui.libOpen = true; ui.msg = `Organised ${n} of ${todo.length}.`;
+  });
+  // 1.15: Reuse my writing. One outline (shared with Madlibs), coverage before writing, picks folded one point at a time.
+  const coverage = (pt) => { const used = pt.picks.filter((p) => p.use); return !used.length ? "missing" : used.some((p) => p.fit === "strong") ? "covered" : "partly"; };
+  const COVER = { covered: ["ok", "Covered"], partly: ["soft", "Partly"], missing: ["bad", "Missing"] };
+  let newerMemo = { key: "", map: {} };
+  function newerVersions() { // a later-dated passage in the same variant group, by code (Library labels needed)
+    const lab = libData().labels, ms = mats(), key = ms.map((m) => m.id + ":" + (items.get("lib-" + m.id) || {}).at + ":" + m.date).join("|");
+    if (newerMemo.key === key) return newerMemo.map;
+    const entries = ms.flatMap((m) => C.chunk({ ...m, text: matText(m) }).map((p) => ({ key: m.id + "#" + p.n, docId: m.id, name: m.name, date: m.date || "", text: p.text, n: p.n, kind: (lab[m.id + "#" + p.n] || {}).kind || "" }))).filter((e) => e.kind);
+    const by = Object.fromEntries(entries.map((e) => [e.key, e])), map = {};
+    C.variants(entries).forEach((g) => { const es = g.map((k) => by[k]).sort((x, y) => (y.date > x.date ? 1 : -1)); es.slice(1).forEach((e) => { if (es[0].date > e.date) map[e.key] = es[0]; }); });
+    newerMemo = { key, map };
+    return map;
+  }
+  function originOf(a, s, asks) {
+    if (!asks) return "supports another point";
+    const n = C.norm(asks), c = ctxOf(a);
+    if (C.norm(s.instructions || "").includes(n)) return "from the question";
+    if (c.notes.some((x) => C.norm(x.text).includes(n) || n.includes(C.norm(x.text)))) return "from what reviewers look for";
+    if ((s.claims || []).some((x) => C.norm(x).includes(n) || n.includes(C.norm(x)))) return "from my points to keep";
+    return "";
+  }
+  function planTool(a, s) {
+    const pl = s.plan, save = saveApp, organised = mats().length && mats().every((m) => libOf(m)), ds = appDocs(a), from = s.planFrom;
+    const drawFrom = h("details", {}, h("summary", {}, `Draw from: ${from ? `${from.length} of ${ds.length} materials` : "all materials chosen in About this application"}`),
+      h("p", { class: "soft" }, "Narrower than About this application, for this section only."),
+      ds.map((d) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !from || from.includes(d.id), onchange: (e) => { const cur = s.planFrom || ds.map((x) => x.id); s.planFrom = e.target.checked ? [...new Set([...cur, d.id])] : cur.filter((x) => x !== d.id); if (s.planFrom.length === ds.length) s.planFrom = null; save(); draw(); } }), d.name)));
+    const head = [usesLine(a, s, "plan"),
+      h("details", {}, h("summary", {}, "How this works"), h("p", { class: "soft" }, "Apply proposes an outline in the order this funder's reader should meet the points, then your best passages for each, shown with what surrounded them in the original. You change the order, the points, the picks, and the sentences. Then add your picks as they are, or have Claude write only the joins. One request for the plan."),
+        organised ? null : h("p", { class: "soft" }, "Tip: organise your Library in My materials, so passages carry kinds and topics and newer versions are found.")),
+      drawFrom, h("div", { class: "row" }, btn(pl ? "Make a new plan" : "Make a plan", () => makePlan(a, s), pl ? "quiet" : "main", { disabled: !!busy || !sample }))];
+    const earlier = earlierResults(a, s);
+    if (!pl) return [...head, earlier];
+    const newer = newerVersions(), open = ui.openPoint && ui.openPoint[s.id] !== undefined ? ui.openPoint[s.id] : pl.points.findIndex((x) => coverage(x) !== "covered");
+    const setOpen = (i) => { ui.openPoint = { ...(ui.openPoint || {}), [s.id]: i }; draw(); };
+    const move = (i, d) => { const j = i + d; if (j < 0 || j >= pl.points.length) return; [pl.points[i], pl.points[j]] = [pl.points[j], pl.points[i]]; save(); setOpen(j); };
+    const pick = (p) => {
+      const nv = newer[p.key];
+      return h("div", { class: p.use ? "note card" : "note" },
+        h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!p.use, onchange: (e) => { p.use = e.target.checked; save(); draw(); } }), h("strong", {}, p.name), h("span", { class: "soft" }, ` · ${[p.date, p.fit === "strong" ? "strong fit" : "partial fit", ...p.marks].filter(Boolean).join(" · ")}`)),
+        h("p", { class: "clamp", title: "Click to show all", onclick: (e) => e.currentTarget.classList.toggle("all") }, p.sentences.filter((_, k) => !p.cut || !p.cut[k]).join(" ")),
+        p.why ? h("p", { class: "soft" }, p.why) : null,
+        nv ? h("p", { class: "bad" }, `A newer version exists (${nv.name}, ${nv.date}). `, btn("Use the newer one", () => { Object.assign(p, { key: nv.key, docId: nv.docId, name: nv.name, date: nv.date, text: nv.text, sentences: C.paragraphs(nv.text).join(" ").split(/(?<=[.!?])\s+/), cut: [], backRef: C.backRef(nv.text), withPrev: false }); save(); draw(); }, "quiet")) : null,
+        p.backRef ? h("p", { class: "bad" }, "Opens by pointing back to the original. ", p.prev && !p.withPrev ? btn("Include the sentence before", () => { const last = C.paragraphs(p.prev).join(" ").split(/(?<=[.!?])\s+/).pop(); p.sentences = [last, ...p.sentences]; p.cut = [false, ...(p.cut || [])]; p.withPrev = true; save(); draw(); }, "quiet") : null) : null,
+        p.leftovers.length ? h("p", { class: "bad" }, "From the old application: " + p.leftovers.join("; ")) : null,
+        p.adjust ? h("p", { class: "soft" }, "Adjust for this funder: " + p.adjust) : null,
+        p.use ? h("details", {}, h("summary", {}, "Trim sentences"), p.sentences.map((t, i) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !(p.cut && p.cut[i]), onchange: (e) => { p.cut = p.cut || []; p.cut[i] = !e.target.checked; save(); draw(); } }), h("span", { class: p.cut && p.cut[i] ? "soft" : "" }, t)))) : null,
+        p.prev || p.next ? h("details", {}, h("summary", {}, "In its original"), p.prev ? h("p", { class: "soft" }, "Before: " + p.prev) : null, h("p", {}, p.text), p.next ? h("p", { class: "soft" }, "After: " + p.next) : null) : null);
+    };
+    const point = (pt, i) => {
+      const cv = coverage(pt), used = pt.picks.filter((x) => x.use), isOpen = i === open, org = originOf(a, s, pt.asks);
+      const row = h("button", { type: "button", class: "pointrow", "aria-expanded": String(isOpen), onclick: () => setOpen(isOpen ? -1 : i) }, h("span", { class: "grow" }, h("strong", {}, `${i + 1}. ${pt.point}`), h("span", { class: "soft" }, used.length ? ` · ${used.map((x) => x.name).join(", ")}` : "")), h("span", { class: COVER[cv][0] }, COVER[cv][1]));
+      if (!isOpen) return h("div", { class: "point" }, row);
+      return h("div", { class: "point open" }, row,
+        h("div", { class: "row" }, field("", pt.point, (v) => { pt.point = v; save(); }, { wrap: "grow" }), btn("↑", () => move(i, -1), "quiet", { "aria-label": "Move point up" }), btn("↓", () => move(i, 1), "quiet", { "aria-label": "Move point down" }), twoStep("Delete", "Press again", () => { pl.points.splice(i, 1); save(); setOpen(-1); }, "quiet")),
+        pt.asks ? h("p", { class: org ? "soft" : "bad" }, (org ? `${org[0].toUpperCase() + org.slice(1)}: “` : "Claude says this answers, but the words aren't in the question, reviewer notes, or your points: “") + pt.asks + "”") : h("p", { class: "soft" }, "Supports another point."),
+        pt.picks.map(pick),
+        cv !== "covered" ? h("div", { class: "row" }, h("span", { class: "soft grow" }, cv === "missing" ? "Nothing picked covers this." : "Only partly covered."),
+          btn("Ask me about this", () => { s.askFocus = pt.point; s.tool = "interview"; save(); draw(); }, "quiet"),
+          btn("Write it as a template sentence", () => { (s.template = s.template || []).push({ text: `${pt.point}: __.`, answers: [] }); s.tool = "madlibs"; save(); ui.msg = "Added a sentence with a blank to Madlibs. Fill it in your own words."; draw(); }, "quiet")) : null);
+    };
+    const chosen = pl.points.flatMap((pt) => pt.picks.filter((p) => p.use).map((p) => p.sentences.filter((_, k) => !p.cut || !p.cut[k]).join(" "))).filter(Boolean);
+    const counts = ["covered", "partly", "missing"].map((k) => [k, pl.points.filter((x) => coverage(x) === k).length]).filter(([, n]) => n).map(([k, n]) => `${n} ${COVER[k][1].toLowerCase()}`).join(" · ");
+    return [...head,
+      h("div", { class: "row" }, h("h3", { class: "grow", style: "margin:8px 0" }, "Outline"), h("span", { class: "soft" }, `Before writing: ${counts}`)),
+      pl.points.map(point), h("div", { class: "row" }, btn("Add a point", () => { pl.points.push({ point: "New point", asks: "", fromQuestion: true, picks: [] }); save(); setOpen(pl.points.length - 1); }, "quiet")),
+      h("div", { class: "note" }, h("strong", {}, `Use the plan (${chosen.length} picked)`),
+        h("div", { class: "row" }, btn("Draft from this plan", () => planDraft(a, s), "main", { disabled: !!busy || !sample || !chosen.length || !!s.proposal }),
+          addButton(a, s, "plan", "Add my picks as they are…", () => chosen.map((t, i) => ({ text: t + (i < chosen.length - 1 ? " " : ""), owner: "reused" })), { what: "my picks from the plan", done: inDraft(s, chosen.join(" ")) })),
+        h("p", { class: "soft" }, "Draft from this plan keeps your picks word for word, in this order; Claude writes only the joins, about 1 request. Adding as they are uses no AI.")),
+      h("p", { class: "soft" }, `Plan made ${when(pl.at)} from ${pl.candidates} passages.`), earlier];
+  }
+  // 1.15: one line per tool saying what Claude gets, and where each setting lives.
+  function usesLine(a, s, tool) {
+    const c = ctxOf(a), notes = c.notes.length, cv = cvApproved(), vn = notesFor(a).length, ds = appDocs(a).filter((d) => d.id !== "cv").length;
+    const fn = notes || String(c.angle || "").trim() ? `funder notes and angle${tool === "draft" ? (c.rewrite ? " (on for drafting)" : " (off for drafting)") : ""}` : "";
+    const cvt = cv ? (tool === "draft" ? `CV entries${a.ctx && a.ctx.cvRewrite ? " and background" : ""}` : "CV") : "";
+    const L = {
+      interview: [a.wideSearch !== false ? "passages Claude chooses (wider search)" : "passages by keyword", `from ${ds} materials`, s.askAboutDraft !== false && textOf(s).trim() ? "your draft" : "", "earlier answers", fn, cvt],
+      madlibs: ["the question", "interview answers", `${ds} materials`, s.plan && s.from && s.from.outline ? "your outline" : "", fn, cvt],
+      plan: [`up to 40 passages from ${s.planFrom ? s.planFrom.length : ds} materials`, mats().some((m) => libOf(m)) ? "Library labels" : "", "favourite and funded marks", "your points to keep", fn, cvt],
+      draft: ["16 passages Claude chooses", "interview answers", "writing samples", vn ? `${vn} voice notes` : "voice notes (off)", fn, cvt],
+    }[tool] || [];
+    return h("p", { class: "uses" }, h("strong", {}, "Uses: "), L.filter(Boolean).join(" · "), h("span", { class: "soft", title: "Materials, funder notes and angle: About this application. CV and Library: My materials. Voice notes: under your draft." }, " (where to change these ⓘ)"));
+  }
+  function earlierResults(a, s) { // results from tools merged in 1.15, kept readable
+    const pk = s.pick, map = items.get("map-" + s.id);
+    if (!pk && !map) return null;
+    return h("details", {}, h("summary", {}, "Earlier results (from tools merged in 1.15)"),
+      pk ? h("div", {}, h("p", {}, h("strong", {}, `My own sentences (${when(pk.at)}): `), `${pk.sentences.length} sentences, ${pk.words} words`), h("ol", {}, pk.sentences.map((x) => h("li", {}, x.text, h("span", { class: "soft" }, ` (${x.name})`))))) : null,
+      map ? h("div", {}, h("p", {}, h("strong", {}, `Adapt old text (${when(map.at)}):`)), h("ul", {}, map.needs.map((n) => h("li", {}, `${n.status}: ${n.need}`))), map.problems.length ? h("p", { class: "soft" }, `${map.problems.length} problems flagged in the old text.`) : null) : null);
+  }
+
+  const makePlan = (a, s) => working("Planning this section from your materials…", async () => {
+    const run = await record("plan", { version: "tool", where: `${a.name}: ${s.title}, reuse plan` }, (log) => C.reusePlan({ section: withCtx(a, asDraft(s)), docs: appDocs(a).filter((d) => !s.planFrom || s.planFrom.includes(d.id)), lib: libData(), appName: a.name, ask, log }));
+    const r = run.result;
+    if (r.type !== "plan") { ui.msg = r.text; return; }
+    r.points.forEach((pt) => pt.picks.forEach((p, k) => (p.use = k === 0)));
+    s.plan = { at: Date.now(), points: r.points, candidates: r.candidates }; ui.add = null; if (ui.openPoint) delete ui.openPoint[s.id]; saveApp(); ui.msg = r.dropped.length ? `${r.dropped.length} pick${r.dropped.length === 1 ? "" : "s"} left out by Apply's checks.` : "";
+  });
+  const planDraft = (a, s) => working("Drafting from your plan. Your draft stays as it is…", async () => {
+    const source = textOf(s), vn = notesFor(a);
+    const run = await record("aidraft", { version: "tool", build114: "fromPlan", where: `${a.name}: ${s.title}, draft from reuse plan` }, (log) => C.draftAnswer({ section: withCtx(a, asDraft(s)), draft: source, docs: appDocs(a), bib: bib(), ask, log, voiceNotes: vn, outline: s.plan }));
+    const r = run.result;
+    if (r.type !== "draft") { ui.msg = r.text; return; }
+    if (textOf(s) !== source) { ui.msg = "You changed the draft while Claude was working, so the plan's draft was set aside. Try again."; return; }
+    if (!C.changes(r.segs).length) { ui.msg = "Claude's draft matched yours, so there is nothing to review."; return; }
+    propose(a, s, r, run, "a draft from your plan");
+    s.proposal.note = `${r.mineShare}% of this draft is your picked sentences, copied exactly; the rest is Claude's joins.` + (r.missing ? ` ${r.missing} [MISSING] marker${r.missing === 1 ? "" : "s"} for points with no passage.` : "");
+    saveApp();
+  });
+  // 1.13: answer my own question from my materials, without setting up a section.
+  function askTool(a, s) {
+    const q = ui.askQ || "", r = s.askAnswer;
+    const box = field("My question", q, (v) => { ui.askQ = v; }, { area: true, rows: 3, placeholder: "e.g. How does my project serve coastal communities?" });
+    const lim = field("About how many words?", ui.askMax || "", (v) => { ui.askMax = v; }, { type: "number" });
+    return [h("p", { class: "soft" }, "Ask anything; Claude answers from your materials, using your own sentences first, as Write an AI draft does. Nothing joins your draft until you add it. About 2 requests."), box, lim,
+      h("div", { class: "row" }, btn(r ? "Ask again" : "Ask", () => askMine(a, s), "main", { disabled: !!busy || !sample })),
+      r ? h("div", {}, h("p", {}, h("strong", {}, r.question)), h("p", { class: "soft" }, `${r.mineShare}% your own sentences · ${C.words(r.text)} words${r.missing ? ` · ${r.missing} [MISSING]` : ""}`),
+        h("div", { class: "page" }, r.pieces.map((x) => h("p", {}, x.text, h("span", { class: "soft" }, x.owner === "reused" ? ` (your sentence, ${x.src})` : ` (Claude${x.src ? ", based on " + x.src : x.noSource ? ", no source named" : ""})`)))),
+        addButton(a, s, "ask", "Add to my draft…", () => r.pieces.map((x, i) => ({ text: x.text + (i < r.pieces.length - 1 ? " " : ""), owner: x.owner === "reused" ? "reused" : "ai" })), { what: "an answer from my materials", done: inDraft(s, r.text) }),
+        h("p", { class: "soft" }, "Added this way, Claude's words count as AI words in Who wrote this draft, and your sentences stay yours.")) : null];
+  }
+  const askMine = (a, s) => working("Answering from your materials…", async () => {
+    const question = String(ui.askQ || "").trim();
+    if (C.words(question) < 3) { ui.msg = "Write a question of a few words first."; return; }
+    const sec = withCtx(a, { title: "My question", instructions: question, min: "", max: String(ui.askMax || ""), terms: s.terms || [], claims: [], qa: [], mode: "draft", draft: "" });
+    const run = await record("askmine", { version: "tool", where: `${a.name}: ${s.title}, my question` }, (log) => C.draftAnswer({ section: sec, draft: "", docs: appDocs(a), bib: bib(), ask, log, voiceNotes: notesFor(a) }));
+    const r = run.result;
+    if (r.type !== "draft") { ui.msg = r.text; return; }
+    s.askAnswer = { question, text: r.text, pieces: r.pieces, mineShare: r.mineShare, missing: r.missing, at: Date.now() }; ui.add = null; saveApp(); ui.msg = "";
   });
   function hintsTool(a, s) {
     const hits = h("div", {}), q = h("input", { type: "search", "aria-label": "Search my materials", placeholder: "Search my materials", value: ui.hintText || "", oninput: () => (ui.hintText = q.value), onkeydown: (e) => { if (e.key === "Enter") find(); } });
     const find = () => { ui.hintShown = true; const r = C.search(appDocs(a), q.value, 6); hits.replaceChildren(...(r.length ? r.map((p) => h("div", { class: "note" }, h("p", {}, "“" + p.text + "”"), h("p", { class: "soft" }, [p.name, p.date].filter(Boolean).join(", ")))) : [h("p", { class: "soft" }, "No matches.")])); };
     if (ui.hintShown && q.value) find();
-    return [h("p", { class: "soft" }, "Searches your materials by keyword, with no AI. Use it to find your own sentences to reuse."), h("div", { class: "row" }, h("div", { class: "grow" }, q), btn("Search", find, "main")), hits];
+    return [h("p", { class: "soft" }, "Find a passage by its words, with no AI. To plan which passages to reuse and in what order, use Reuse my writing."), h("div", { class: "row" }, h("div", { class: "grow" }, q), btn("Search", find, "main")), hits];
   }
   function madlibsTool(a, s) {
     const save = saveApp, T0 = s.template || (s.template = []), sec = { mode: "madlibs", template: T0 }, full = T0.length && !C.blankAnswers(sec).some((x) => !x), parts = full ? C.sourceParts(sec) : [];
@@ -631,7 +931,7 @@
       s.template = p.sentences.map((text) => ({ text, answers: [] })); s.newTemplate = null; saveApp(); draw();
     };
     return h("div", {}, h("div", { class: "note" }, h("strong", {}, "Make a template from"),
-        tick("guidelines", "The funder's instructions", (s.instructions || "").trim()), tick("interview", `My interview answers (${answered})`, answered), tick("materials", `My materials (${n})`, n),
+        tick("guidelines", "The funder's instructions", (s.instructions || "").trim()), tick("interview", `My interview answers (${answered})`, answered), tick("materials", `My materials (${n}; as chosen in About this application)`, n), s.plan && s.plan.points.length ? tick("outline", `My outline from Reuse my writing (${s.plan.points.length} points), in its order`, true) : null,
         h("div", { class: "row" }, btn((s.template || []).length || p ? "Make a different template" : "Make a template", () => makeTemplate(a, s), p || (s.template || []).length ? null : "main", { disabled: !!busy || !sample })),
         h("p", { class: "soft" }, "Claude writes a fill-in-the-blank outline, which may reuse your key terms. You fill the blanks with your own ideas.")),
       p ? h("div", { class: "note" }, h("strong", {}, "New template"), p.problems.length ? h("div", {}, p.problems.map((x) => h("p", { class: "bad" }, x))) : null,
@@ -641,7 +941,9 @@
       (s.oldTemplates || []).length ? h("details", {}, h("summary", {}, "Earlier templates and answers"), s.oldTemplates.map((o, i) => h("div", {}, h("p", { class: "soft" }, when(o.at)), h("pre", {}, C.sourceText(C.sourceParts({ mode: "madlibs", template: o.template }))), btn("Bring back", () => { const cur = s.template; s.oldTemplates.splice(i, 1); if (cur.length) s.oldTemplates.unshift({ at: Date.now(), template: cur }); s.template = o.template; saveApp(); draw(); })))) : null);
   }
   const makeTemplate = (a, s) => working("Making a template from the sources you ticked…", async () => {
-    const section = withCtx(a, copy(s)), previous = (s.newTemplate ? s.newTemplate.sentences : (s.template || []).map((t) => t.text));
+    const section = withCtx(a, copy(s));
+    if (s.from && s.from.outline && s.plan && s.plan.points.length) section.instructions = `${section.instructions || ""}\n\nThe applicant's outline for this section, in order (follow it):\n${s.plan.points.map((x, i) => `${i + 1}. ${x.point}`).join("\n")}`;
+    const previous = (s.newTemplate ? s.newTemplate.sentences : (s.template || []).map((t) => t.text));
     const run = await record("template", { version: "baseline", where: `${a.name}: ${s.title}` }, (log) => C.generateTemplate({ section, docs: appDocs(a), from: section.from, previous, ask, log }));
     const r = run.result;
     if (r.type === "template") { s.newTemplate = r; put("app-" + a.id, a); ui.msg = ""; } else ui.msg = r.text;
@@ -710,10 +1012,12 @@
         ui.draft = null; ui.msg = "Material saved."; draw();
       }, "main"), btn("Cancel", () => { ui.draft = null; draw(); }))];
     const z = items.get("zotero");
-    return [h("h2", {}, "My materials"), h("p", {}, "Materials are stored on Claude's servers. Matching passages are sent to Claude when you ask for a question, and writing samples when you ask for changes."),
+    return [h("h2", {}, "My materials"), h("p", {}, "Materials are stored on Claude's servers. Matching passages are sent to Claude when you ask for a question, and writing samples when you ask for changes."), cvBox(),
+      h("h3", {}, "Papers, notes, and past applications"),
       h("div", { class: "row" }, h("label", { class: "grow" }, "Upload PDF, Word, or text", file), btn("Paste text instead", () => { ui.draft = { id: id(), name: "", date: localDay(), type: "notes", voice: false, text: "", isNew: true }; ui.msg = ""; draw(); })),
       h("div", { class: "list" }, mats().length ? mats().map((m) => h("div", { class: "row" }, h("span", { class: "grow" }, h("strong", {}, m.name || "Untitled"), h("br"), h("span", { class: "soft" }, `${m.type}, ${m.date || "no date"}, ${C.words(matText(m))} words${m.voice ? ", writing sample" : ""}`)),
         btn("Open", () => { ui.draft = { ...m, text: matText(m) }; draw(); }), twoStep("Delete", "Press again to delete", () => { for (let i = 0; i < m.parts; i++) drop(`txt-${m.id}-${i}`); drop("mat-" + m.id); draw(); }, "quiet"))) : h("p", {}, "Nothing here yet.")),
+      libraryPanel(),
       ...notesPanel(),
       h("h3", {}, "Zotero list"), h("p", {}, z ? `${z.entries.length} sources from ${z.name}, loaded ${when(z.at)}.` : "Not loaded. In Zotero, export your library as BibTeX or CSV."), h("label", {}, "Load Zotero export", zot)];
   }
@@ -725,14 +1029,14 @@
   const saveNotes = (n) => put("notes", n);
   const tidyNote = (x) => x.replace(/\s+/g, " ").trim();
   function funderSwitch(a) { // 1.11: the same setting as in About this application, shown where it matters
-    const c = ctxOf(a);
-    if (!C.hasCtx({ ctx: c })) return null;
-    return h("label", { class: "check" }, h("input", { type: "checkbox", checked: c.rewrite, disabled: !!busy, onchange: (e) => { a.ctx.rewrite = e.target.checked; put("app-" + a.id, a); draw(); } }), c.rewrite ? "Suggested changes use the funder notes and my angle (turn off here or in About this application)" : "Also use the funder notes and my angle for suggested changes (off by default)");
+    const c = ctxOf(a), cv = cvApproved() ? h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!(a.ctx && a.ctx.cvRewrite), disabled: !!busy, onchange: (e) => { a.ctx = a.ctx || {}; a.ctx.cvRewrite = e.target.checked; put("app-" + a.id, a); draw(); } }), a.ctx && a.ctx.cvRewrite ? "Suggested changes use my CV background (turn off here or in About this application)" : "Also use my CV background for suggested changes (off by default)") : null;
+    if (!C.hasCtx({ ctx: c })) return cv;
+    return [cv, h("label", { class: "check" }, h("input", { type: "checkbox", checked: c.rewrite, disabled: !!busy, onchange: (e) => { a.ctx.rewrite = e.target.checked; put("app-" + a.id, a); draw(); } }), c.rewrite ? "Suggested changes use the funder notes and my angle (turn off here or in About this application)" : "Also use the funder notes and my angle for suggested changes (off by default)")];
   }
   function notesSwitch(a) {
     const n = myNotes().approved.length;
     if (!n) return h("p", { class: "soft" }, "Voice notes: none approved. You can add them in My materials (optional).");
-    return h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!a.useNotes, disabled: !!busy, onchange: (e) => { a.useNotes = e.target.checked; put("app-" + a.id, a); draw(); } }), `Use my ${n} voice notes for this application (optional)`);
+    return h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!a.useNotes, disabled: !!busy, onchange: (e) => { a.useNotes = e.target.checked; put("app-" + a.id, a); draw(); } }), `Use my ${n} voice notes (how I write) for this application (optional)`);
   }
   function approveNotes(n) {
     const keep = n.list.map((x) => tidyNote(x.text)).filter(Boolean), long = keep.find((x) => C.words(x) > 30);
@@ -964,6 +1268,10 @@
     ["1.10.5", "Experiments 2 and 3 described exactly: what was added to the prompt or search, and what nothing checks. Screens only."],
     ["1.10.6", "A fifth review warning: a change that adds wording from my AI phrase list (fixed Nov 30) that my text doesn't have. Added after testing; not tested in an experiment."],
     ["1.11", "About this application: kind of award, funder notes from the call (with checked quotes, approved by me), my angle, materials per application, and a fit check. Rewriting uses the notes only if turned on. Beyond the class; not tested in an experiment."],
+    ["1.12", "My CV: one shared CV in My materials. Code removes contact details, links, and references before anything is sent; Claude splits it into entries (quotes checked) that I approve. Searched entry by entry, a code-built background for Claude, an eligibility check, and a warning for changes that name something not in my CV or materials. Rewriting uses the CV only if turned on. Beyond the class; not tested in an experiment."],
+    ["1.13", "Draft answers: Write an AI draft now builds from my own sentences first (copied exactly by code, and they stay mine) and names a source for each new piece; wider search with up to 16 passages, plus interview answers and CV entries; voice notes if on. Add questions from a form, Draft all answers (cost shown first), and Ask my materials. Beyond the class; not tested in an experiment."],
+    ["1.14", "Library and reuse plan: Library in My materials (Claude labels passages by kind and topic, quote-checked; variant groups by code; favourites, retired, funded). Reuse plan in Think: an outline in the order this funder's reader should meet the points, with up to 3 passages per point, shown with their original context, back-reference and leftover flags, and sentence trimming; Draft from this plan keeps my picks word for word, in order, with Claude writing only joins. Beyond the class; not tested in an experiment."],
+    ["1.15", "Clearer Think tools: five tools (Interview, Madlibs, Reuse my writing, Draft with AI, Find a passage). Reuse my writing replaces Adapt old text, Start from my own sentences, and Reuse plan, with coverage before writing, newer-version check, Draw from, Ask me about this, and a template sentence for a point; Draft with AI includes Ask my own question. One outline shared with Madlibs; one materials choice; checks labelled before/after writing; role names for the three lists; a Uses line on each tool; outline points fold one at a time; Wide button. No drafting logic changed."],
   ];
   const TERMS = [
     ["Official set", "The first finished set of runs for a version. It is the one that counts; later sets are extra and never replace it."],
