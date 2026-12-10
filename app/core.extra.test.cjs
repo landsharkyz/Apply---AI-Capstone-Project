@@ -109,6 +109,42 @@ t("1.14: drafting from a plan sends only the chosen sentences, in outline order"
 t("1.15: a plan point that answers one of my points to keep counts as from the question",async()=>{
  const r=await C.reusePlan({section:{title:"R",instructions:"Describe your project.",min:"",max:"",terms:[],claims:["Repair is a form of listening"]},docs:LIBDOCS,lib:{},appName:"x",log(){},ask:async()=>({text:JSON.stringify({points:[{point:"Listening",asks:"Repair is a form of listening",passages:[{id:2,fit:"strong"}]},{point:"Other",asks:"an invented ask",passages:[]}]})})});
  assert(r.points[0].fromQuestion&&!r.points[1].fromQuestion)});
+t("1.16: reviewer keeps checked quotes, flags invented ones, removes offered wording",async()=>{
+ const text="Weather radio trained its listeners to hear risk as routine. I study the volunteers who kept the stations running after funding ended in 1994. Their labor is missing from official histories.";
+ const r=await C.reviewDraft({section:{title:"S",instructions:"Describe your intellectual interests.",ctx:{notes:[{kind:"criteria",text:"Originality"}]}},text,log(){},ask:async()=>({text:JSON.stringify({criteria:[{asks:"Originality",addressed:"yes",score:4,quote:"Their labor is missing from official histories",why:"Clear gap."},{asks:"Future plans",addressed:"yes",score:9,quote:"I will finish in 2027",why:"Try \"I plan to complete the dissertation next year\" instead."}],strongest:{quote:"hear risk as routine",why:"Vivid."},weakest:{quote:"not in the draft at all",why:"x"},questions:["What archive?"],remember:"Radio volunteers."})})});
+ assert(r.type==="review"&&r.criteria[0].addressed==="yes"&&r.criteria[1].addressed==="unverified"&&r.criteria[1].score===5);
+ assert(r.criteria[1].why.includes("[wording removed]")&&r.removed===1&&r.strongest&&!r.weakest&&r.average===4.5)});
+t("1.16: reviewer stops on a very short draft with no request",async()=>{let n=0;const r=await C.reviewDraft({section:{title:"S",instructions:"x"},text:"Too short.",log(){},ask:async()=>{n++;return{text:"{}"}}});assert(r.type==="ask"&&n===0)});
+t("1.17: improvePart changes only the highlighted part",async()=>{
+ const before="My first paragraph stays exactly as I wrote it here today. ",part="This part is clumsy and long and it goes on.",after=" The last sentence stays too, untouched by anyone at all.";
+ const src=before+part+after,sec={title:"S",instructions:"x",min:"",max:"",terms:[],claims:[],parts:[{text:src,owner:"me"}]};
+ const r=await C.improvePart({section:sec,start:before.length,end:before.length+part.length,focus:["clarity"],docs:[],bib:[],log(){},ask:async()=>({text:JSON.stringify({text:"This part is clumsy."})})});
+ assert(r.type==="draft"&&r.text===before+"This part is clumsy."+after)});
+t("1.17: improvePart sets aside an answer that rewrites a neighbour",async()=>{
+ const before="My first paragraph stays exactly as I wrote it here today. ",part="This part is clumsy and long.",after=" The last sentence stays too, untouched by anyone at all.";
+ const src=before+part+after,sec={title:"S",instructions:"x",min:"",max:"",terms:[],claims:[],parts:[{text:src,owner:"me"}]};
+ const r=await C.improvePart({section:sec,start:before.length,end:before.length+part.length,focus:[],docs:[],bib:[],log(){},ask:async()=>({text:JSON.stringify({text:"This part is short. The last sentence stays too, untouched by anyone at all."})})});
+ assert(r.type==="error")});
+t("1.17: focus reaches the prompt; locatePart follows moved words and flags changed ones",async()=>{
+ const src="Alpha beta gamma delta. Epsilon zeta eta theta.",sec={title:"S",instructions:"x",min:"",max:"",terms:[],claims:[],parts:[{text:src,owner:"me"}]};let pr="";
+ await C.improvePart({section:sec,start:0,end:23,focus:["fit"],docs:[],bib:[],log(){},ask:async(p)=>{pr=p;return{text:JSON.stringify({text:"Alpha beta gamma."})}}});
+ assert(pr.includes("Fit to the funder")&&!pr.includes("Clarity and concision")&&pr.includes("Keep the order"));
+ const l=C.locatePart("New start. "+src,{text:"Epsilon zeta eta theta.",start:24});assert(l&&l.start===35);
+ assert(C.locatePart(src,{text:"Epsilon zeta THETA."})===null)});
+t("1.17: reviewPart keeps quotes from the part only",async()=>{
+ const text="Weather radio trained its listeners to hear risk as routine. I study the volunteers who kept the stations running.";
+ const r=await C.reviewPart({section:{title:"S",instructions:"x"},text,start:61,end:text.length,focus:["ideas"],log(){},ask:async()=>({text:JSON.stringify({comments:[{quote:"kept the stations running",about:"ideas",verdict:"attention",why:"Which stations?"},{quote:"hear risk as routine",about:"clarity",verdict:"works",why:"Outside the part."}],questions:["Which years?"]})})});
+ assert(r.type==="partreview"&&r.comments[0].quote&&!r.comments[1].quote&&r.unquoted===1)});
+t("1.18: the add preview is exactly what Add produces",()=>{
+ const parts=[{text:"First paragraph here.\n\nSecond paragraph here.",owner:"me"}],added=[{text:"New words of mine.",owner:"reused"}];
+ for(const after of [0,1,2]){const pv=C.previewInsert(JSON.parse(JSON.stringify(parts)),after,added),r=C.insertParts(parts,after,added);
+  assert(pv.text===C.sourceText(r.parts)&&pv.text.slice(pv.start,pv.end)==="New words of mine.")}});
+t("1.18: the part preview span covers exactly the new part",async()=>{
+ const before="Keep this opening sentence as it is. ",part="Fix this clumsy and long part please.",after=" And keep this ending.";
+ const src=before+part+after,sec={title:"S",instructions:"x",min:"",max:"",terms:[],claims:[],parts:[{text:src,owner:"me"}]};
+ const r=await C.improvePart({section:sec,start:before.length,end:before.length+part.length,focus:[],docs:[],bib:[],log(){},ask:async()=>({text:JSON.stringify({text:"Fix this part."})})});
+ const sp=C.partSpan(src,before.length,before.length+part.length,r.text);
+ assert(r.text.slice(sp.start,sp.end)==="Fix this part."&&r.text.slice(0,sp.start)===before&&r.text.slice(sp.end)===after)});
 t("Trace A (information only): is the copied claims-list sentence counted as new?",()=>{
  const out="Ambient alarm is a temporal condition, not an object: the moment repeated warning stops interrupting daily life and becomes its texture.";
  console.log("  Trace A sentence new:",C.newSentences(out,trace).length===1)});
