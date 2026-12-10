@@ -2,7 +2,7 @@
 {
   "use strict";
   const C = window.Core, T = window.Cases;
-  const BUILD = "1.18 Previews";
+  const BUILD = "1.19 Tell Claude what to do with a part";
   const MODEL = "claude-opus-5-5"; // chosen in proposal v04; each log records whether it answered
   const PDF = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/";
   const MAMMOTH = "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js";
@@ -487,21 +487,21 @@
   const FOCUS_KEYS = Object.keys(C.FOCUS);
   function openPart(a, s, part) {
     const old = s.focusPart, same = old && old.text === part.text;
-    s.focusPart = same ? { ...old, start: part.start } : { text: part.text, start: part.start, focus: part.focus || (old && old.focus) || [], markId: part.markId || null };
+    s.focusPart = same ? { ...old, start: part.start, task: part.task !== undefined && !String(old.task || "").trim() ? part.task : old.task } : { text: part.text, start: part.start, focus: part.focus || [], task: part.task || "", markId: part.markId || null };
     setView(s, "part"); saveApp(); draw();
   }
   const focusWhy = (f) => (f.length ? f : FOCUS_KEYS).map((k) => C.FOCUS[k][0].toLowerCase()).join(", ");
   const improveNow = (a, s) => working("Suggesting changes to the highlighted part only. The rest of your draft can't change…", async () => {
     const fp = s.focusPart, source = textOf(s), loc = C.locatePart(source, fp);
     if (!loc) { ui.msg = "The highlighted words changed. Select them again."; return; }
-    const run = await record("part", { version: "tool", where: `${a.name}: ${s.title}, work on a part (${focusWhy(fp.focus)})` }, (log) => C.improvePart({ section: withCtx(a, asDraft(s)), ...loc, focus: fp.focus, docs: appDocs(a), bib: bib(), ask, log }));
+    const run = await record("part", { version: "tool", where: `${a.name}: ${s.title}, work on a part (${String(fp.task || "").trim() ? "my request" : focusWhy(fp.focus)})` }, (log) => { const section = withCtx(a, asDraft(s)), task = String(fp.task || "").trim(); return C.improvePart({ section, ...loc, focus: fp.focus, note: task, passages: task ? C.answerPassages({ ...section, qa: s.qa }, C.search(appDocs(a), fp.text + " " + task, 8)) : [], docs: appDocs(a), bib: bib(), ask, log }); });
     const r = run.result;
-    const say = (m) => { ui.msg = m; fp.note = { at: Date.now(), text: m }; saveApp(); };
-    fp.note = null;
+    const say = (m) => { ui.msg = m; fp.said = { at: Date.now(), text: m }; saveApp(); };
+    fp.said = null;
     if (textOf(s) !== source) say("You changed the draft while Claude was working, so these suggestions were set aside.");
     else if (r.type !== "draft") say(r.text);
     else if (!C.changes(r.segs).length) say("Claude suggested no changes to this part. Try ticking other things to improve, or highlight more.");
-    else { s.partPreview = { r, runId: run.id, ...C.partSpan(source, loc.start, loc.end, r.text), oldEnd: loc.end, focus: (fp.focus || []).slice() }; ui.pvMine = false; setView(s, null); saveApp(); }
+    else { s.partPreview = { r, runId: run.id, ...C.partSpan(source, loc.start, loc.end, r.text), oldEnd: loc.end, focus: (fp.focus || []).slice(), task: String(fp.task || "").trim() }; ui.pvMine = false; setView(s, null); saveApp(); }
   });
   // 1.18: Claude's version of the part, shaded in place, before it becomes changes to review.
   function partPreviewPane(a, s) {
@@ -509,20 +509,25 @@
     if (textOf(s) !== r.source) { s.partPreview = null; saveApp(); ui.msg = "Your draft changed, so the preview was set aside."; return draftPane(a, s); }
     const mine = !!ui.pvMine, src = r.source, before = src.slice(0, pv.start), after = mine ? src.slice(pv.oldEnd) : r.text.slice(pv.end), part = mine ? src.slice(pv.start, pv.oldEnd) : r.text.slice(pv.start, pv.end);
     const n = C.changes(r.segs).length, run = { id: pv.runId };
-    const probe = { ...r, decisions: C.changes(r.segs).map(() => null), reference: r.source, what: "the highlighted part" }, flagged = risksOf(a, s, probe).filter((x) => x.length).length;
+    const probe = { ...r, decisions: C.changes(r.segs).map(() => null), reference: [r.source, ...(r.basis || []).map((x) => x.text)].join("\n\n"), what: "the highlighted part" }, flagged = risksOf(a, s, probe).filter((x) => x.length).length + (r.unsourced || []).length;
+    const L = r.length, LC = { met: ["ok", "met"], close: ["soft", "close"], missed: ["bad", "not met"] };
     const toReview = () => { s.partPreview = null; propose(a, s, r, run, "the highlighted part"); draw(); };
     const useAll = () => { if (flagged) return; s.partPreview = null; propose(a, s, r, run, "the highlighted part"); s.proposal.decisions = s.proposal.decisions.map(() => true); finish(s); };
     return [h("div", { class: "row" }, h("h2", { class: "grow", style: "margin:0" }, "My draft: preview"), h("span", { class: "soft" }, `${C.words(before + part + after)} words${s.max ? ` of ${s.max}` : ""}`)),
-      h("p", {}, `Claude's version of the highlighted part is shaded${pv.focus.length ? ` (${pv.focus.map((k) => C.FOCUS[k][0].toLowerCase()).join(", ")})` : ""}. The rest of your draft is unchanged. Nothing is saved yet.`),
+      h("p", {}, `Claude's version of the highlighted part is shaded${!pv.task && pv.focus.length ? ` (${pv.focus.map((k) => C.FOCUS[k][0].toLowerCase()).join(", ")})` : ""}. The rest of your draft is unchanged. Nothing is saved yet.`),
+      pv.task ? h("p", { class: "note" }, h("strong", {}, "You asked: "), pv.task, L ? h("span", { class: LC[L.ok][0] }, ` · Asked ${L.asked}, got ${L.got} ${L.unit} (${LC[L.ok][1]})`) : null) : null,
       h("div", { class: "row", role: "group", "aria-label": "Show" }, btn("Show suggested", () => { ui.pvMine = false; draw(); }, null, { "aria-pressed": String(!mine) }), btn("Show mine", () => { ui.pvMine = true; draw(); }, null, { "aria-pressed": String(mine) })),
       h("div", { class: "page draftbox marked", "aria-label": "Preview of my draft" }, before, h("mark", { class: mine ? "pvmine" : "pvnew" }, part), after),
+      (r.sources || []).length ? h("details", {}, h("summary", {}, `Added from your material (${r.sources.length})`), h("ul", {}, r.sources.map((x) => h("li", {}, `“${x.added}”`, h("span", { class: "soft" }, ` from ${x.from}`))))) : null,
+      (r.unsourced || []).length ? h("p", { class: "bad" }, `${r.unsourced.length} added sentence${r.unsourced.length === 1 ? "" : "s"} with new words and no source named: `, r.unsourced.map((t) => `“${t}”`).join(" ")) : null,
+      (r.missing || []).length ? h("div", { class: "note" }, h("p", {}, h("strong", {}, "Missing, for you to fill: "), r.missing.join("; ")), h("div", { class: "row" }, btn("Ask me about the missing parts", () => { s.askFocus = r.missing.join("; "); s.askKind = "part"; s.askWhy = "what the draft is missing"; s.tool = "interview"; saveApp(); ui.msg = "Interview's next question will be about what's missing. The preview stays until you review or discard it."; draw(); }, "quiet"))) : null,
       h("p", { class: flagged ? "bad" : "soft" }, `${n} change${n === 1 ? "" : "s"}${flagged ? `, ${flagged} to look at closely, so they need reviewing one by one` : ", none flagged"}.`),
-      h("div", { class: "row" }, btn("Review change by change", toReview, "main"), flagged ? null : btn("Use it all", useAll, null, { title: "Accepts every change; offered only when none is flagged" }), twoStep("Discard", "Press again; your draft stays as it was", () => { s.partPreview = null; saveApp(); ui.msg = "Discarded. Your draft is as it was."; draw(); }, "quiet"))];
+      h("div", { class: "row" }, btn("Review change by change", toReview, "main"), flagged ? null : btn("Use it all", useAll, null, { title: "Accepts every change; offered only when none is flagged" }), pv.task ? btn("Try again", () => { s.partPreview = null; saveApp(); improveNow(a, s); }, null, { disabled: !!busy || !sample }) : null, twoStep("Discard", "Press again; your draft stays as it was", () => { s.partPreview = null; saveApp(); ui.msg = "Discarded. Your draft is as it was."; draw(); }, "quiet"))];
   }
   const reviewPartNow = (a, s) => working("Reading the highlighted part as a reviewer would…", async () => {
     const fp = s.focusPart, text = textOf(s), loc = C.locatePart(text, fp);
     if (!loc) { ui.msg = "The highlighted words changed. Select them again."; return; }
-    const run = await record("partreview", { version: "tool", where: `${a.name}: ${s.title}, reviewer on a part (${focusWhy(fp.focus)})` }, (log) => C.reviewPart({ section: withCtx(a, asDraft(s)), text, ...loc, focus: fp.focus, ask, log }));
+    const run = await record("partreview", { version: "tool", where: `${a.name}: ${s.title}, reviewer on a part (${focusWhy(fp.focus)})` }, (log) => C.reviewPart({ section: withCtx(a, asDraft(s)), text, ...loc, focus: fp.focus, note: String(fp.task || "").trim(), ask, log }));
     const r = run.result;
     if (r.type !== "partreview") { ui.msg = r.text; return; }
     fp.review = { at: Date.now(), text: fp.text, ...r }; saveApp();
@@ -534,14 +539,20 @@
     const hits = ui.partFind === fp.text ? C.search(appDocs(a), fp.text, 6) : null;
     return h("div", {}, h("h3", {}, "Work on this part"),
       h("p", { class: "partquote clamp", title: "Click to show all", onclick: (e) => e.currentTarget.classList.toggle("all") }, fp.text),
-      h("div", { class: "row" }, btn("Select it in my draft", () => selectInDraft(s, fp.text), "quiet"), saved ? h("span", { class: "soft" }, "Saved as a focus mark") : btn("Save as a focus mark", () => { (s.marks = s.marks || []).push({ id: id(), text: fp.text, start: loc.start, focus: f.slice(), at: Date.now() }); saveApp(); draw(); }, "quiet")),
-      h("fieldset", { class: "focus" }, h("legend", {}, "What to improve (none ticked = all)"), FOCUS_KEYS.map((k) => h("label", { class: "check", title: C.FOCUS[k][1] }, h("input", { type: "checkbox", checked: f.includes(k), onchange: (e) => { fp.focus = e.target.checked ? [...f, k] : f.filter((x) => x !== k); saveApp(); draw(); } }), C.FOCUS[k][0]))),
+      h("div", { class: "row" }, btn("Select it in my draft", () => selectInDraft(s, fp.text), "quiet"), saved ? h("span", { class: "soft" }, "Saved as a focus mark") : btn("Save as a focus mark", () => { (s.marks = s.marks || []).push({ id: id(), text: fp.text, start: loc.start, focus: f.slice(), task: fp.task || "", at: Date.now() }); saveApp(); draw(); }, "quiet", { title: "Keeps this part and your note, to come back to" })),
+      (() => { const box = h("textarea", { rows: 3, class: "grows", value: fp.task || "", "aria-label": "What do you want to do with this part?", placeholder: "For example: cut this to about 40 words and keep the 1994 date. Or: expand the method; say where the logs are.", oninput: () => { fp.task = box.value; const m = (s.marks || []).find((x) => x.text === fp.text); if (m) m.task = box.value; saveApp(); } });
+        const fill = (t) => { fp.task = (String(fp.task || "").trim() ? fp.task.trim() + " " : "") + t; saveApp(); draw(); setTimeout(() => { const b = document.querySelector('[aria-label="What do you want to do with this part?"]'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }, 0); };
+        return h("div", { class: "taskbox" }, h("label", {}, h("strong", {}, "What do you want to do with this part?"), box),
+          h("div", { class: "fills" }, [["Shorten", "Shorten this to about __ words, keeping the main point."], ["Expand", "Expand this with more detail from my materials."], ["Make clearer", "Make this clearer and plainer."], ["Stronger opening", "Give this a stronger opening sentence."], ["Connect to what's around it", "Connect this better to the text before and after it."], ["Make the case to this funder", "Make the case for this to this funder's reviewers."]].map(([l, t]) => btn(l, () => fill(t), "quiet"))),
+          h("p", { class: "soft" }, "Your note steers Suggest changes, Reviewer comments, and Ask me questions. A number (“about 40 words”, “half”, “two sentences”) is checked by code. New facts come only from your materials; otherwise Claude marks them [MISSING]."));
+      })(),
+      h("details", { open: f.length > 0 }, h("summary", {}, f.length ? `Also look at: ${focusWhy(f)}` : "Also look at… (optional)"), h("fieldset", { class: "focus" }, h("legend", {}, String(fp.task || "").trim() ? "Optional, besides your note" : "None ticked and no note = all four"), FOCUS_KEYS.map((k) => h("label", { class: "check", title: C.FOCUS[k][1] }, h("input", { type: "checkbox", checked: f.includes(k), onchange: (e) => { fp.focus = e.target.checked ? [...f, k] : f.filter((x) => x !== k); saveApp(); draw(); } }), C.FOCUS[k][0])))),
       h("div", { class: "partacts" },
-        btn("Ask me questions", () => { s.askFocus = `“${fp.text}”`; s.askKind = "part"; s.askWhy = focusWhy(f); s.tool = "interview"; setView(s, null); saveApp(); ui.msg = "Interview's next question will be about this part."; draw(); }, null, { title: "Interview questions about this part; your answers stay yours" }),
+        btn("Ask me questions", () => { s.askFocus = `“${fp.text}”`; s.askKind = "part"; s.askWhy = String(fp.task || "").trim() ? `the applicant wants to: ${String(fp.task).trim()}; ask for what is needed to do that` : focusWhy(f); s.tool = "interview"; setView(s, null); saveApp(); ui.msg = "Interview's next question will be about this part."; draw(); }, null, { title: "Interview questions about this part; your answers stay yours" }),
         btn("Reviewer comments", () => reviewPartNow(a, s), null, { disabled: !!busy || !sample, title: "Claude comments on this part as a reviewer; no wording. One request" }),
         btn("Find my material", () => { ui.partFind = ui.partFind === fp.text ? null : fp.text; draw(); }, null, { "aria-pressed": String(!!hits), title: "Passages from your materials with the same words; no AI" }),
         btn("Suggest changes to this part", () => improveNow(a, s), "main", { disabled: !!busy || !sample || !!s.proposal, title: "Claude reads the whole draft but can change only this part. One request" })),
-      fp.note ? h("p", { class: "note" }, h("strong", {}, `${when(fp.note.at)}: `), fp.note.text) : null,
+      fp.said ? h("p", { class: "note" }, h("strong", {}, `${when(fp.said.at)}: `), fp.said.text) : null,
       h("p", { class: "soft" }, "Suggest changes reads the whole draft so the part fits, but code puts Claude's answer into this part only; nothing outside it can change. You review every change as usual."),
       hits ? h("div", {}, h("h3", {}, "From my materials"), hits.length ? hits.map((p, i) => h("div", { class: "note" }, h("p", { class: "clamp", onclick: (e) => e.currentTarget.classList.toggle("all") }, p.text), h("p", { class: "soft" }, [p.name, p.date].filter(Boolean).join(", ")), addButton(a, s, "pf" + i, "Add to my draft…", () => [{ text: p.text, owner: "reused" }], { what: "a passage from my materials", done: inDraft(s, p.text) }))) : h("p", { class: "soft" }, "No passage shares enough words with this part. Try Find a passage with other words.")) : null,
       rv ? h("div", {}, h("h3", {}, "Reviewer comments on this part"), h("p", { class: rv.text !== fp.text ? "bad" : "soft" }, `${when(rv.at)}.${rv.removed ? ` ${rv.removed} offered wording, removed.` : ""}${rv.unquoted ? ` ${rv.unquoted} comment${rv.unquoted === 1 ? "" : "s"} quoted words not in this part, so no quote is shown.` : ""}`),
@@ -555,13 +566,13 @@
     const text = textOf(s);
     return h("details", { class: "note", open: true }, h("summary", {}, h("strong", {}, `Focus marks (${ms.length})`), " · parts I want to work on"),
       h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!ui.showMarks, onchange: (e) => { ui.showMarks = e.target.checked; draw(); } }), "Show marks in my draft (read-only while shown)"),
-      h("ol", {}, ms.map((m, i) => { const loc = C.locatePart(text, m); return h("li", {}, h("span", { class: loc ? "" : "soft" }, `“${squash(m.text).split(" ").slice(0, 10).join(" ")}${C.words(m.text) > 10 ? "…" : ""}”`), m.focus && m.focus.length ? h("span", { class: "soft" }, ` · ${focusWhy(m.focus)}`) : null, loc ? null : h("span", { class: "bad" }, " · text changed; select again"), " ",
-        loc ? btn("Work on it", () => { ui.showMarks = false; openPart(a, s, { text: m.text, start: loc.start, focus: m.focus, markId: m.id }); }, "quiet") : null, btn("Clear", () => { ms.splice(i, 1); saveApp(); draw(); }, "quiet")); })));
+      h("ol", {}, ms.map((m, i) => { const loc = C.locatePart(text, m); return h("li", {}, h("span", { class: loc ? "" : "soft" }, `“${squash(m.text).split(" ").slice(0, 10).join(" ")}${C.words(m.text) > 10 ? "…" : ""}”`), String(m.task || "").trim() ? h("span", { class: "soft" }, ` · to do: ${m.task.trim()}`) : m.focus && m.focus.length ? h("span", { class: "soft" }, ` · ${focusWhy(m.focus)}`) : null, loc ? null : h("span", { class: "bad" }, " · text changed; select again"), " ",
+        loc ? btn("Work on it", () => { ui.showMarks = false; openPart(a, s, { text: m.text, start: loc.start, focus: m.focus, task: m.task, markId: m.id }); }, "quiet") : null, btn("Clear", () => { ms.splice(i, 1); saveApp(); draw(); }, "quiet")); })));
   }
   function marksView(a, s) { // the draft with marks coloured; click a mark to work on it
     const text = textOf(s), spans = (s.marks || []).map((m) => ({ m, loc: C.locatePart(text, m) })).filter((x) => x.loc).sort((x, y) => x.loc.start - y.loc.start);
     const out = []; let at = 0;
-    spans.forEach(({ m, loc }) => { if (loc.start < at) return; out.push(text.slice(at, loc.start), h("mark", { class: "focusmark", title: "Work on this part", onclick: () => { ui.showMarks = false; openPart(a, s, { text: m.text, start: loc.start, focus: m.focus, markId: m.id }); } }, text.slice(loc.start, loc.end))); at = loc.end; });
+    spans.forEach(({ m, loc }) => { if (loc.start < at) return; out.push(text.slice(at, loc.start), h("mark", { class: "focusmark", title: "Work on this part", onclick: () => { ui.showMarks = false; openPart(a, s, { text: m.text, start: loc.start, focus: m.focus, task: m.task, markId: m.id }); } }, text.slice(loc.start, loc.end))); at = loc.end; });
     out.push(text.slice(at));
     return h("div", { class: "page draftbox marked", "aria-label": "My draft with focus marks" }, out);
   }
@@ -1427,6 +1438,7 @@
     ["1.16", "Reviewer check (after writing), replacing the fit check: Claude reads only the section, as this funder's reviewer would, using the question and approved notes on what reviewers look for. Per criterion: addressed or not, a 1–5 score, the quote it rests on (checked by code), and a reason; the strongest and weakest sentences (checked); up to 3 questions a reviewer would be left with, each with Ask me about this; what a reviewer would remember. It never supplies wording: quoted words not in the draft are removed. Beyond the class; not tested in an experiment."],
     ["1.17", "Work on a part: select words in the draft to work on them now or save them as focus marks (listed under the draft, colourable). For a part: choose what to improve (ideas, structure, clarity, fit), then Ask me questions, Reviewer comments (on that part, quotes checked, no wording), Find my material (no AI), or Suggest changes to this part (Claude reads the whole draft; code splices its answer into the part only and sets it aside if it rewrote neighbours). The reviewer moved into view: a button under the draft, a summary line above it, results in Think with weak points first, and clickable quotes that select the words in the draft. Beyond the class; not tested in an experiment."],
     ["1.18", "Previews and a visible highlight tool. The draft header says Select text to work on it, a one-time tip explains it, and the selection bar floats at the bottom of the screen with the first words of the selection. Suggest changes to this part now shows Claude's version shaded in the draft first, with Show mine / Show suggested, then Review change by change, Use it all (only when no change is flagged), or Discard. Every Add to my draft shows the text shaded in the chosen place before you add it; the draft is read-only meanwhile. Previews are built by the same functions as Add and Use. Beyond the class; not tested in an experiment."],
+    ["1.19", "Tell Claude what to do with a part: a box under the highlighted part for your own request, with fill-ins (Shorten, Expand, Make clearer, Stronger opening, Connect to what's around it, Make the case to this funder). The note steers Suggest changes, Reviewer comments, and Ask me questions, and is saved with focus marks. New facts may come only from passages matched to the part and note, your interview answers, and CV entries, each with a named source (checked); otherwise [MISSING: …], with Ask me about the missing parts. A length in the note (about 40 words, under 60, half, a third shorter, two sentences) is read and checked by code and shown in the preview, with Try again. Added sentences with new words and no source are flagged and block Use it all. Beyond the class; not tested in an experiment."],
   ];
   const TERMS = [
     ["Official set", "The first finished set of runs for a version. It is the one that counts; later sets are extra and never replace it."],

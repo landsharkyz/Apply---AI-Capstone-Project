@@ -145,6 +145,25 @@ t("1.18: the part preview span covers exactly the new part",async()=>{
  const r=await C.improvePart({section:sec,start:before.length,end:before.length+part.length,focus:[],docs:[],bib:[],log(){},ask:async()=>({text:JSON.stringify({text:"Fix this part."})})});
  const sp=C.partSpan(src,before.length,before.length+part.length,r.text);
  assert(r.text.slice(sp.start,sp.end)==="Fix this part."&&r.text.slice(0,sp.start)===before&&r.text.slice(sp.end)===after)});
+t("1.19: length targets are read from the note",()=>{
+ const L=(n)=>C.lengthTarget(n,80);
+ assert(L("cut this to about 40 words").kind==="about"&&L("cut this to about 40 words").n===40);
+ assert(L("keep it under 60 words").kind==="under"&&L("no more than 60 words").n===60);
+ assert(L("make it half as long").n===40&&L("a third shorter").n===53&&L("two sentences").kind==="sentences"&&L("two sentences").n===2);
+ assert(L("make it clearer")===null);
+ assert(C.checkLength({kind:"about",n:40,label:""},"w ".repeat(46).trim()).ok==="close"&&C.checkLength({kind:"under",n:20,label:""},"w ".repeat(19).trim()).ok==="met"&&C.checkLength({kind:"about",n:40,label:""},"w ".repeat(60).trim()).ok==="missed")});
+t("1.19: the note and passages reach the prompt; sources checked; unsourced and missing found",async()=>{
+ const before="Weather radio trained its listeners to hear risk as routine. ",part="My method is listening to recordings.",after=" The fellowship year matters.";
+ const src=before+part+after,sec={title:"S",instructions:"x",min:"",max:"",terms:[],claims:[],parts:[{text:src,owner:"me"}]};let pr="";
+ const ps=[{name:"Project notes",text:"I compare recordings from three coastal stations beside their repair logs."}];
+ const r=await C.improvePart({section:sec,start:before.length,end:before.length+part.length,focus:[],note:"Expand the method to about 30 words.",passages:ps,docs:[],bib:[],log(){},ask:async(p)=>{pr=p;return{text:JSON.stringify({text:"My method is listening: I compare recordings from three coastal stations beside their repair logs. The archive holds eleven thousand hours of tape from forgotten lighthouse keepers everywhere. [MISSING: where the logs are held]",sources:[{added:"I compare recordings from three coastal stations beside their repair logs",from:"P1"},{added:"invented words",from:"P9"}]})}}});
+ assert(pr.includes("<text>\nMy method is listening to recordings.\n</text>")&&pr.includes("The draft after the part")&&pr.includes("Expand the method")&&pr.includes("<passage id=\"P1\"")&&pr.includes("about 30 words")&&pr.includes("never take facts from the request"));
+ assert(r.type==="draft"&&r.sources.length===1&&r.sources[0].from==="Project notes"&&r.unsourced.length===1&&r.missing[0]==="where the logs are held"&&r.length&&r.length.asked==="about 30 words")});
+t("1.19: the note reaches the part reviewer; without a note the prompt is as in 1.17",async()=>{
+ const text="Weather radio trained its listeners to hear risk as routine. I study the volunteers who kept the stations running.";let a="",b="";
+ await C.reviewPart({section:{title:"S",instructions:"x"},text,start:61,end:text.length,focus:[],note:"Is this convincing to a historian?",log(){},ask:async(p)=>{a=p;return{text:'{"comments":[],"questions":[]}'}}});
+ await C.reviewPart({section:{title:"S",instructions:"x"},text,start:61,end:text.length,focus:["ideas"],log(){},ask:async(p)=>{b=p;return{text:'{"comments":[],"questions":[]}'}}});
+ assert(a.includes("convincing to a historian")&&!b.includes("<request>")&&b.includes("What the applicant wants you to look at"))});
 t("Trace A (information only): is the copied claims-list sentence counted as new?",()=>{
  const out="Ambient alarm is a temporal condition, not an object: the moment repeated warning stops interrupting daily life and becomes its texture.";
  console.log("  Trace A sentence new:",C.newSentences(out,trace).length===1)});
