@@ -1,0 +1,61 @@
+// Run: node core.extra.test.cjs   (checks for the 1.10 additions, made after testing; the 72 original checks are in core.test.cjs)
+const C=require("./core.js"),T=require("./cases.js"),assert=require("assert");
+let n=0;const jobs=[];const t=(name,f)=>jobs.push(async()=>{try{await f();n++}catch(e){console.log("FAIL",name,"\n ",e.message);process.exitCode=1}});
+const seg=(del,ins)=>({eq:false,del,ins});
+const trace=T.cases[2].section.direct;
+t("Trace A: the claims-list sentence is not flagged as new (its words are all in my text)",()=>{
+ assert.deepEqual(C.extraWarnings(seg("What I call ambient alarm names a temporal condition rather than an object","Ambient alarm is a temporal condition, not an object"),trace,[]),[])});
+t("an unsupported sentence is flagged",()=>{
+ const w=C.extraWarnings(seg("","Volunteers were later honoured by the national broadcaster with a medal ceremony."),trace,[]);assert(w.some(x=>/isn't in your text/.test(x)),w.join("|"))});
+t("surprise attack: 'will address' is flagged, by the new warning or the existing strong-word risk",()=>{
+ const src="If further interviews support this, the project may show how the practice spread.",g=seg("If further interviews support this","Further interviews will address these questions");
+ const w=[...C.extraWarnings(g,src,[]),...C.meaningRisks(g.del,g.ins)];console.log("  surprise attack:",w.join(" | "));assert(w.length)});
+t("a firmer verb is flagged",()=>{assert(C.extraWarnings(seg("suggests","demonstrates"),"The log suggests a pattern.",[]).some(x=>/firmer/.test(x)))});
+t("test 4: wording copied from a writing sample is flagged",()=>{
+ const sample="The dead media archive is the method of this dissertation. I treat each abandoned weather radio as a way of thinking.";
+ const w=C.extraWarnings(seg("","I build on the dead media archive as my method."),trace,[sample]);assert(w.some(x=>/writing sample/.test(x)),w.join("|"))});
+t("sample words that are also in my text are not flagged",()=>{assert.deepEqual(C.sampleCopies("weather radio trained its listeners","Weather radio trained its listeners to hear risk.",["Weather radio trained its listeners to hear risk as routine."]),[])});
+t("ideas check keeps only quotes found in my text, and finds the change that removed one",async()=>{
+ const src="Repair was never automatic. It depended on mostly unrecorded labor.",txt="Repair depended on labor.",L=[];
+ const r=await C.lostIdeas({source:src,text:txt,log:(s)=>L.push(s),ask:async()=>({text:JSON.stringify({ideas:[{idea:"not automatic",quote:"Repair was never automatic",status:"missing"},{idea:"made up",quote:"this is not in the text",status:"missing"},{idea:"labor",quote:"depended on mostly unrecorded labor",status:"weakened"}]})})});
+ assert.equal(r.ideas.length,2);assert.equal(r.dropped.length,1);assert(L.includes("ideas check"));
+ const segs=C.forReview(C.compare(src,txt));assert(C.ideaChange(segs,"Repair was never automatic")>=0)});
+t("ideas check: unreadable twice gives an error",async()=>{let i=0;const r=await C.lostIdeas({source:"a b c",text:"a",log(){},ask:async()=>(i++,{text:"no"})});assert.equal(r.type,"error");assert.equal(i,2)});
+t("test 13: with 30 passages or fewer, wider search shows Claude every passage, including the one keyword search can't find",async()=>{
+ const c=T.cases[12];let seen="";const L=[];
+ const q=[c.section.title,c.section.instructions].join(" ");
+ const r=await C.widePassages({docs:c.docs,query:q,log:(s,d)=>L.push([s,d]),ask:async p=>{seen=p;return{text:'{"passages":[1,99,1]}'}}});
+ const all=c.docs.flatMap(d=>C.chunk(d)).length;console.log("  test 13:",all,"passages; all sent:",/penny/i.test(seen));
+ assert(/penny/i.test(seen));assert.equal(r.length,1)});
+t("wider search falls back to keyword search if Claude's reply can't be read",async()=>{const c=T.cases[8];const r=await C.widePassages({docs:c.docs,query:"volunteers funding ended 1994",log(){},ask:async()=>({text:"?"})});assert.deepEqual(r.map(x=>x.n+x.name),C.search(c.docs,"volunteers funding ended 1994").map(x=>x.n+x.name))});
+t("the Baseline interview still uses plain keyword search (no extra request)",async()=>{const c=T.cases[7];let k=0;await C.nextQuestion({section:c.section,docs:c.docs,version:"baseline",log(){},ask:async()=>(k++,{text:'{"question":"Q?"}'})});assert.equal(k,1)});
+t("the wide version makes exactly one extra request",async()=>{const c=T.cases[7];let k=0;await C.nextQuestion({section:c.section,docs:c.docs,version:"wide",log(){},ask:async p=>(k++,{text:/numbered passages/.test(p)?'{"passages":[1]}':'{"question":"Q?"}'})});assert.equal(k,2)});
+t("test 12: the added claim is a new sentence; my reworded sentences are not",()=>{
+ const src="The repair logs and the recordings are one record of care. I follow Marchetti (2022) in putting repair first.";
+ const out="I follow Marchetti (2022) in putting repair first. The logs and the recordings are not one archive and its illustration.";
+ assert.deepEqual(C.newSentences(out,src),["The logs and the recordings are not one archive and its illustration."]);
+ const w=C.extraWarnings(seg("","The logs and the recordings are not one archive and its illustration."),src,[],C.newSentences(out,src));assert(w.some(x=>/new sentence/.test(x)))});
+t("1.10.6: a listed AI phrase added by a change is flagged",()=>{const w=C.extraWarnings(seg("","This project sheds light on a rich tapestry of labor."),"I study repair logs.",[]);assert(w.some(x=>/AI phrase list/.test(x)),w.join("|"))});
+t("1.10.6: a listed word already in my text is not flagged",()=>{assert.deepEqual(C.aiPhrases("Repair was crucial.","I think repair was crucial."),[])});
+t("1.10.6: patterns and sentence openers are found",()=>{const f=C.aiPhrases("Moreover, it is not only rare but also fragile.","");assert(f.some(x=>/not only/.test(x))&&f.some(x=>/Moreover/.test(x)),f.join("|"))});
+t("1.10.6: plain wording gets no phrase warning",()=>{assert.deepEqual(C.aiPhrases("I study weather radio and repair logs.",""),[])});
+// 1.11: application context
+const ctx={kind:"grant",notes:[{kind:"mission",text:"Supports work on ethics and religion"},{kind:"criteria",text:"Reviewers weigh originality"}],angle:"Stress the ethics of repair.",rewrite:false};
+const capture=async(fn,args)=>{const ps=[];await fn({...args,log(){},ask:async p=>(ps.push(p),{text:"not json"})});return ps;};
+t("1.11: questions get the funder notes, my angle, and the kind of award",async()=>{const c=T.cases[0];const sec={...JSON.parse(JSON.stringify(c.section)),ctx};
+ const ps=await capture(C.nextQuestion,{section:sec,docs:c.docs,version:"baseline"});assert(/ethics and religion/.test(ps[0])&&/ethics of repair/.test(ps[0])&&/grant application/.test(ps[0])&&!/fellowship/.test(ps[0]))});
+t("1.11: suggested changes leave the notes out unless rewriting is turned on",async()=>{const c=T.cases[2];
+ const off=await capture(C.assemble,{section:{...JSON.parse(JSON.stringify(c.section)),ctx},docs:c.docs,bib:T.bib,version:"baseline"});
+ const on=await capture(C.assemble,{section:{...JSON.parse(JSON.stringify(c.section)),ctx:{...ctx,rewrite:true}},docs:c.docs,bib:T.bib,version:"baseline"});
+ assert(!/ethics and religion/.test(off[0])&&/ethics and religion/.test(on[0])&&/not borrow the funder's wording/.test(on[0]))});
+t("1.11: with no context, the question prompt is unchanged",async()=>{const c=T.cases[0];const a=await capture(C.nextQuestion,{section:JSON.parse(JSON.stringify(c.section)),docs:c.docs,version:"baseline"});assert(/fellowship application/.test(a[0])&&!/About this application/.test(a[0]))});
+t("1.11: funder notes keep only quotes found in the call",async()=>{const call="The Foundation supports original research on ethical and religious values in all fields. Reviewers weigh originality and significance. Applicants must be doctoral candidates.";
+ const r=await C.suggestFunderNotes({call,log(){},ask:async()=>({text:JSON.stringify({kind:"fellowship",notes:[{kind:"mission",note:"Ethics and religion",quote:"ethical and religious values"},{kind:"criteria",note:"Originality",quote:"Reviewers weigh originality"},{kind:"eligibility",note:"Doctoral candidates",quote:"must be doctoral candidates"},{kind:"mission",note:"Invented",quote:"supports poets in residence"}]})})});
+ assert.equal(r.notes.length,3);assert.equal(r.dropped.length,1);assert.equal(r.kind,"fellowship")});
+t("1.11: fit check marks a claimed fit unverified when its quote isn't in the draft",async()=>{const r=await C.fitCheck({section:{title:"S",instructions:"Explain significance.",terms:[],claims:[],ctx},text:"My project studies repair. It matters for ethics.",log(){},ask:async()=>({text:JSON.stringify({items:[{asks:"Significance",status:"yes",quote:"It matters for ethics"},{asks:"Originality",status:"yes",quote:"a wholly new method"},{asks:"Religion",status:"no",quote:"",missing:"no religion"}]})})});
+ assert.deepEqual(r.items.map(x=>x.status),["yes","unverified","no"])});
+t("1.11: a change that copies the funder's wording is flagged",()=>{const w=C.extraWarnings(seg("","My work advances original research on ethical and religious values."),"I study repair.",[],[],["The Foundation supports original research on ethical and religious values in all fields."]);assert(w.some(x=>/funder's wording/.test(x)),w.join("|"))});
+t("Trace A (information only): is the copied claims-list sentence counted as new?",()=>{
+ const out="Ambient alarm is a temporal condition, not an object: the moment repeated warning stops interrupting daily life and becomes its texture.";
+ console.log("  Trace A sentence new:",C.newSentences(out,trace).length===1)});
+(async()=>{for(const j of jobs)await j();console.log(`${n}/${jobs.length} added checks passed`)})();

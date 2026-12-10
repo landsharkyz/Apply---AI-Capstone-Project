@@ -7,7 +7,7 @@
 | **Tests** | The whole product on real material, by its real user. Not an experiment on the app: nothing in Apply changes |
 | **Compared with** | A plain Claude chat, same materials, same model where possible |
 | **Writer and judge** | Me, alone |
-| **Build** | Apply 1.10.5 (wider search on, voice notes off, ideas check ____) |
+| **Build** | Apply ____ at the time Part A is locked (1.11 now: wider search on, voice notes off, phrase-list warning on, ideas check ____, funder notes **on** (approved before Part A is locked), funder notes in rewriting off). Record any change made during the test under *Notes for real use* |
 | **Status** | Draft card. Fill the (mine) blanks, then lock Part A before starting either version |
 | **Part A locked** | ____ *(date and time)* |
 
@@ -29,6 +29,7 @@ Every earlier test used short, made-up material, except Experiment 2 (three para
 | **Piece** | Statement of Intellectual Interest |
 | **Funder's instructions** | ____ *(paste or link the exact wording; check it on the funder's site)* |
 | **Limit** | ____ *(words or pages, from the funder; not assumed)* |
+| **Funder's call** | ____ *(the funder's description of the fellowship, its purpose, and how applicants are chosen, from their site; date checked. The same text goes to both versions)* |
 | **Funder's AI policy** | ____ *(link and date checked, or "none found")* |
 | **Starting point** | My materials only; no existing draft |
 | **Materials** | ____ *(list the files: papers, notes, past applications; the same files go to both versions)* |
@@ -37,9 +38,10 @@ Every earlier test used short, made-up material, except Experiment 2 (three para
 
 | | **Apply** | **Plain Claude chat** |
 |---|---|---|
-| **Where** | Apply 1.10.5, a new application "de Karman" | A new claude.ai chat: no project, no custom instructions, memory off if possible |
+| **Where** | Apply (build as above), a new application "de Karman" | A new claude.ai chat: no project, no custom instructions, memory off if possible |
 | **Materials** | Uploaded in My materials | The same files, attached |
 | **Setup** | One section with the funder's instructions and limit. Terms to keep: ____. Main points: **left empty** (see below) | The fixed first message below |
+| **Funder context** | *About this application*: kind of award = fellowship; the call pasted; **Suggest notes from the call**, then I check, edit, and approve the notes before locking Part A. My angle: ____ *(my own words, or left empty)*. *Use these notes when Claude suggests changes*: **off**. Fit check allowed during final checks | The same call, and the same angle if I wrote one, in the first message. Not the approved notes: those are Apply's reading of the call, as its questions are |
 | **How I work** | Interview and Madlibs for content; I write; Suggest changes; I review every change; final checks | Free conversation, as I'd really use a chatbot |
 | **Stop when** | I would submit it, or I give up | The same |
 | **Model** | claude-opus-5-5 (from Apply's log) | ____ *(record the model the chat used)* |
@@ -53,11 +55,18 @@ Every earlier test used short, made-up material, except Experiment 2 (three para
 >
 > The limit is [limit].
 >
+> What the funder says about the fellowship and how applicants are chosen, word for word:
+> [paste the funder's call]
+>
+> [Only if I wrote an angle in Apply:] My own angle for this funder: [paste my angle exactly as written in Apply]
+>
 > I've attached my materials: [list the files, e.g. papers, notes, past applications]. [Name the files] are writing samples, there to show how I write.
 >
 > Please help me write the statement. It should sound like me, use these terms exactly as I do: [terms to keep, or "none"], and say nothing my materials don't support. Don't invent facts, sources, or citations.
 
-*What the chat gets is matched to what Apply gets:* the same instructions, limit, files, writing samples, and terms to keep. Like Apply, it gets no main-points list, and it's told the same limits Apply works under: my voice, no added facts, no invented citations. It is **not** told how to work (no "ask me questions first"), because a plain chat is meant to be used as I'd really use one. After this message I talk to it freely, and record how many messages I send.
+*What the chat gets is matched to what Apply gets:* the same instructions, limit, funder's call, angle (if any), files, writing samples, and terms to keep. Like Apply, it gets no main-points list, and it's told the same limits Apply works under: my voice, no added facts, no invented citations. It is **not** told how to work (no "ask me questions first"), because a plain chat is meant to be used as I'd really use one. After this message I talk to it freely, and record how many messages I send.
+
+**Funder notes: on in Apply** (decided Dec 9). Apply gets notes about the funder, checked against the call and approved by me; they shape its questions, templates, and fit check. Rewriting doesn't use them (the default), so Suggest changes works as in 1.10.6. The chat gets the call itself, so both start from the same funder information; only what each does with it differs. This tests Apply as I'd really use it, not the class Baseline.
 
 **Main points: left empty in Apply** (decided Dec 9). The Baseline copied the main-points list's wording in 16 of 21 chances (Trace A), and Experiment 2 also left the list empty. My five key points below are still judged in both versions; Apply just never sees them as a list. So this tests Apply without the main-points check.
 
@@ -141,3 +150,15 @@ I'll report every measure whatever the outcome, and keep my first judgments if I
 # D · Decision and reflection (mine)
 
 ____
+
+---
+
+# Notes for real use (beyond the class)
+
+*From Dec 9, Apply is past the class. Changes I ask for are recorded here, not run as experiments. Each says what changed, why, and whether it was tested, so the real-use results can be read against the build that produced them.*
+
+| Date | Build | Change | Why (mine) | Tested? |
+|---|---|---|---|---|
+| Dec 9 | 1.10.6 | Review warning for wording from my AI phrase list (`evidence/02 Baseline/AI phrase list.md`), when a change adds a listed word, phrase, pattern, or opener my text doesn't have. *Approve all* leaves those changes for me | ____ | Code checks only (4 new); not tried on real writing. In the Baseline audit the list found no added phrases and missed the sentence I judged as AI-sounding |
+| Dec 9 | 1.11 | *About this application*: kind of award, funder notes from the call (quotes checked by code, approved by me), my angle, materials per application, and a fit check. Suggested changes and the AI draft use the notes only if I tick *Use these notes when Claude suggests changes* (off by default); then a warning flags wording copied from the funder | ____ | Code checks (6 new); class prompts unchanged without context. Tried once on the test copy with a made-up call; not tried on a real application |
+

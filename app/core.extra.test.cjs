@@ -39,6 +39,22 @@ t("1.10.6: a listed AI phrase added by a change is flagged",()=>{const w=C.extra
 t("1.10.6: a listed word already in my text is not flagged",()=>{assert.deepEqual(C.aiPhrases("Repair was crucial.","I think repair was crucial."),[])});
 t("1.10.6: patterns and sentence openers are found",()=>{const f=C.aiPhrases("Moreover, it is not only rare but also fragile.","");assert(f.some(x=>/not only/.test(x))&&f.some(x=>/Moreover/.test(x)),f.join("|"))});
 t("1.10.6: plain wording gets no phrase warning",()=>{assert.deepEqual(C.aiPhrases("I study weather radio and repair logs.",""),[])});
+// 1.11: application context
+const ctx={kind:"grant",notes:[{kind:"mission",text:"Supports work on ethics and religion"},{kind:"criteria",text:"Reviewers weigh originality"}],angle:"Stress the ethics of repair.",rewrite:false};
+const capture=async(fn,args)=>{const ps=[];await fn({...args,log(){},ask:async p=>(ps.push(p),{text:"not json"})});return ps;};
+t("1.11: questions get the funder notes, my angle, and the kind of award",async()=>{const c=T.cases[0];const sec={...JSON.parse(JSON.stringify(c.section)),ctx};
+ const ps=await capture(C.nextQuestion,{section:sec,docs:c.docs,version:"baseline"});assert(/ethics and religion/.test(ps[0])&&/ethics of repair/.test(ps[0])&&/grant application/.test(ps[0])&&!/fellowship/.test(ps[0]))});
+t("1.11: suggested changes leave the notes out unless rewriting is turned on",async()=>{const c=T.cases[2];
+ const off=await capture(C.assemble,{section:{...JSON.parse(JSON.stringify(c.section)),ctx},docs:c.docs,bib:T.bib,version:"baseline"});
+ const on=await capture(C.assemble,{section:{...JSON.parse(JSON.stringify(c.section)),ctx:{...ctx,rewrite:true}},docs:c.docs,bib:T.bib,version:"baseline"});
+ assert(!/ethics and religion/.test(off[0])&&/ethics and religion/.test(on[0])&&/not borrow the funder's wording/.test(on[0]))});
+t("1.11: with no context, the question prompt is unchanged",async()=>{const c=T.cases[0];const a=await capture(C.nextQuestion,{section:JSON.parse(JSON.stringify(c.section)),docs:c.docs,version:"baseline"});assert(/fellowship application/.test(a[0])&&!/About this application/.test(a[0]))});
+t("1.11: funder notes keep only quotes found in the call",async()=>{const call="The Foundation supports original research on ethical and religious values in all fields. Reviewers weigh originality and significance. Applicants must be doctoral candidates.";
+ const r=await C.suggestFunderNotes({call,log(){},ask:async()=>({text:JSON.stringify({kind:"fellowship",notes:[{kind:"mission",note:"Ethics and religion",quote:"ethical and religious values"},{kind:"criteria",note:"Originality",quote:"Reviewers weigh originality"},{kind:"eligibility",note:"Doctoral candidates",quote:"must be doctoral candidates"},{kind:"mission",note:"Invented",quote:"supports poets in residence"}]})})});
+ assert.equal(r.notes.length,3);assert.equal(r.dropped.length,1);assert.equal(r.kind,"fellowship")});
+t("1.11: fit check marks a claimed fit unverified when its quote isn't in the draft",async()=>{const r=await C.fitCheck({section:{title:"S",instructions:"Explain significance.",terms:[],claims:[],ctx},text:"My project studies repair. It matters for ethics.",log(){},ask:async()=>({text:JSON.stringify({items:[{asks:"Significance",status:"yes",quote:"It matters for ethics"},{asks:"Originality",status:"yes",quote:"a wholly new method"},{asks:"Religion",status:"no",quote:"",missing:"no religion"}]})})});
+ assert.deepEqual(r.items.map(x=>x.status),["yes","unverified","no"])});
+t("1.11: a change that copies the funder's wording is flagged",()=>{const w=C.extraWarnings(seg("","My work advances original research on ethical and religious values."),"I study repair.",[],[],["The Foundation supports original research on ethical and religious values in all fields."]);assert(w.some(x=>/funder's wording/.test(x)),w.join("|"))});
 t("Trace A (information only): is the copied claims-list sentence counted as new?",()=>{
  const out="Ambient alarm is a temporal condition, not an object: the moment repeated warning stops interrupting daily life and becomes its texture.";
  console.log("  Trace A sentence new:",C.newSentences(out,trace).length===1)});

@@ -2,7 +2,7 @@
 {
   "use strict";
   const C = window.Core, T = window.Cases;
-  const BUILD = "1.10.6 AI phrase warning";
+  const BUILD = "1.11 Application context";
   const MODEL = "claude-opus-5-5"; // chosen in proposal v04; each log records whether it answered
   const PDF = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/";
   const MAMMOTH = "https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js";
@@ -260,6 +260,12 @@
   const inDraft = (s, t) => !!squash(t) && squash(textOf(s)).includes(squash(t));
   const wasAdded = (s, t) => (s.added || []).includes(squash(t)); // added before, even if edited since
   const asDraft = (s) => ({ ...copy(s), mode: "draft", draft: "" });
+  // 1.11: application context. Approved funder notes and my angle go with each request; rewriting gets them only if turned on.
+  const ctxOf = (a) => { const c = a.ctx || {}; return { kind: c.kind || "", notes: c.approved ? (c.notes || []).filter((n) => String(n.text || "").trim()) : [], angle: c.angle || "", rewrite: !!c.rewrite }; };
+  const withCtx = (a, sec) => { const c = ctxOf(a); if (c.kind || C.hasCtx({ ctx: c })) sec.ctx = c; return sec; };
+  // Materials this application searches: the ones I ticked (all by default), plus writing samples, which are always used for voice.
+  const appDocs = (a) => { const pick = a.ctx && a.ctx.mats; return docs().filter((d) => !pick || pick.includes(d.id) || d.voice); };
+  const funderText = (a) => { const c = a.ctx || {}; return [c.call || "", ...(c.notes || []).map((n) => n.text || "")].filter((x) => x.trim()); };
   function snapshot(s, label) { if (textOf(s).trim()) s.versions = [{ at: Date.now(), label, parts: copy(s.parts) }, ...(s.versions || [])].slice(0, 12); }
   // Sections made before build 0.7 had several texts. The final draft (or Write directly text) becomes the one draft; the rest are kept as earlier versions.
   function upgrade(s) {
@@ -293,10 +299,66 @@
     return [
       h("div", { class: "row" }, h("label", { class: "grow" }, "Application", pick), btn("New application", () => newApp("New application"))),
       h("div", { class: "row" }, a.sections.map((x, i) => btn(`${x.title || "Untitled"} (${status(x)})`, () => { go(i); draw(); }, null, { "aria-pressed": String(x === s) })), btn("Add section", () => { a.sections.push(newSection()); go(a.sections.length - 1); saveApp(); draw(); }, "quiet")),
-      rulesPanel(a, s),
+      aboutPanel(a), rulesPanel(a, s),
       h("div", { class: "desk" }, h("section", { "aria-label": "My draft" }, s.proposal ? review(a, s) : draftPane(a, s)), h("section", { class: s.proposal ? "side paused" : "side", "aria-label": "Tools" }, s.proposal ? h("p", { class: "note" }, h("strong", {}, "Tools are paused during a review. "), "Finish the review or discard the suggestions, so nothing joins your draft halfway through.") : null, h("div", { inert: !!s.proposal }, h("h2", { class: "think" }, "Think"), h("p", { class: "soft lead" }, "Nothing here joins your draft until you add it."), tools(a, s)))),
       checksPanel(a, s), versionsPanel(a, s),
     ];
+  }
+  // ---------- About this application (1.11) ----------
+  const KIND_LABEL = { "": "Not set", fellowship: "Fellowship", grant: "Grant", residency: "Residency", proposal: "Conference proposal", other: "Other" };
+  const NOTE_LABEL = { mission: "Mission and purpose", criteria: "What reviewers look for", eligibility: "Eligibility and format" };
+  function aboutPanel(a) {
+    const c = (a.ctx = a.ctx || {}), save = () => put("app-" + a.id, a), notes = (c.notes = c.notes || []);
+    const ms = mats(), picked = c.mats ? ms.filter((m) => c.mats.includes(m.id) || m.voice).length : ms.length;
+    const unapprove = () => { if (c.approved) { c.approved = false; c.approvedAt = null; } save(); };
+    const sum = [KIND_LABEL[c.kind || ""] === "Not set" ? "kind not set" : KIND_LABEL[c.kind], c.approved ? `${notes.length} funder notes approved` : notes.length ? `${notes.length} notes not approved yet` : "no funder notes", String(c.angle || "").trim() ? "my angle written" : "no angle", `${picked} of ${ms.length} materials`, `rewriting: ${c.rewrite ? "uses notes" : "off"}`].join(" · ");
+    const kind = h("select", { onchange: (e) => { c.kind = e.target.value; save(); draw(); } }, Object.entries(KIND_LABEL).map(([k, l]) => h("option", { value: k, selected: (c.kind || "") === k }, l)));
+    const noteRow = (n, i) => h("div", { class: "note" }, h("div", { class: "row" },
+        h("select", { "aria-label": "Kind of note", onchange: (e) => { n.kind = e.target.value; unapprove(); draw(); } }, Object.entries(NOTE_LABEL).map(([k, l]) => h("option", { value: k, selected: n.kind === k }, l))),
+        btn("Delete", () => { notes.splice(i, 1); unapprove(); draw(); }, "quiet")),
+      field("", n.text, (v) => { n.text = v; unapprove(); }, { area: true, rows: 2, after: () => {} }),
+      n.quote ? h("p", { class: "soft" }, "From the call: “" + n.quote + "”") : h("p", { class: "soft" }, "Written by you."));
+    const callOk = () => !!sample && String(c.call || "").trim().split(/\s+/).length >= 20;
+    const sbtn = btn(notes.length ? "Suggest notes again" : "Suggest notes from the call", () => funderNotes(a), null, { disabled: !!busy || !callOk() });
+    const shint = h("p", { class: "hint", style: callOk() || !sample ? "display:none" : null }, "Paste at least a paragraph of the call first.");
+    const open = ui.aboutOpen && ui.aboutOpen[a.id] !== undefined ? ui.aboutOpen[a.id] : !c.kind && !notes.length && !String(c.call || "").trim();
+    return h("details", { class: "rules", open, ontoggle: (e) => { ui.aboutOpen = { ...(ui.aboutOpen || {}), [a.id]: e.target.open }; } }, h("summary", {}, h("strong", {}, "About this application"), ` (${sum})`),
+      h("p", { class: "soft" }, "Tell Apply what this funder is for, so questions, Adapt old text, and the fit check aim at it. Optional. Everything here is sent to Claude with your requests."),
+      h("div", { class: "two" },
+        h("div", {},
+          h("label", {}, "Kind of award", h("span", { class: "hint" }, "Used in Claude's instructions instead of “fellowship application.”"), kind),
+          field("The funder's call", c.call, (v) => { c.call = v; save(); }, { after: () => { sbtn.disabled = !!busy || !callOk(); shint.style.display = callOk() || !sample ? "none" : ""; }, area: true, rows: 6, help: "Paste the funder's description, mission, and review criteria (from their website or PDF). Apply suggests notes from it; the call itself isn't sent with every request." }),
+          h("div", { class: "row" }, sbtn, btn("Add a note", () => { notes.push({ kind: "mission", text: "" }); unapprove(); draw(); }, "quiet")),
+          shint),
+        h("div", {},
+          field("My angle for this funder", c.angle, (v) => { c.angle = v; save(); }, { area: true, rows: 5, help: "In your own words: why you fit, what to stress, what to play down, and funder terms you won't adopt. Claude never writes this." }),
+          h("p", {}, h("strong", {}, "Materials this application searches")),
+          ms.length ? ms.map((m) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: m.voice || !c.mats || c.mats.includes(m.id), disabled: !!m.voice, onchange: (e) => { const cur = c.mats || ms.map((x) => x.id); c.mats = e.target.checked ? [...new Set([...cur, m.id])] : cur.filter((x) => x !== m.id); save(); draw(); } }), m.name, m.voice ? h("span", { class: "soft" }, " (writing sample, always used for voice)") : null)) : h("p", { class: "soft" }, "No materials yet."))),
+      notes.length ? h("div", {}, h("h3", {}, `Funder notes (${notes.length})`), h("p", { class: "soft" }, c.approved ? `Approved ${c.approvedAt ? when(c.approvedAt) : ""}. Any edit means approving again.` : "Not used until you approve them. Check each against the call; change or delete what's wrong, and add what's missing."),
+        notes.map(noteRow), h("div", { class: "row" }, c.approved ? null : btn("Approve these notes", () => { c.notes = notes.filter((n) => String(n.text || "").trim()); c.approved = true; c.approvedAt = Date.now(); save(); draw(); }, "main"))) : null,
+      h("div", { class: "note" }, h("h3", { style: "margin-top:0" }, "Use these notes when Claude suggests changes"),
+        h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!c.rewrite, disabled: !!busy, onchange: (e) => { c.rewrite = e.target.checked; save(); draw(); } }), "Also use the funder notes and my angle for Suggest changes, fitting a new passage, and the AI draft"),
+        h("p", { class: "soft" }, "Off by default. Questions, templates, Adapt old text, and the fit check use them either way. When this is on, Claude is told not to borrow the funder's wording, and Apply warns you about any change that copies it.")));
+  }
+  const funderNotes = (a) => working("Reading the funder's call and suggesting notes…", async () => {
+    const c = a.ctx, run = await record("funder", { version: "tool", where: `${a.name}: funder notes` }, (log) => C.suggestFunderNotes({ call: c.call, ask, log }));
+    const r = run.result;
+    if (r.type !== "notes") { ui.msg = r.text; return; }
+    c.notes = r.notes; c.approved = false; c.approvedAt = null; if (!c.kind && r.kind) c.kind = r.kind;
+    put("app-" + a.id, a);
+    ui.msg = `${r.notes.length} notes suggested${r.dropped.length ? `; ${r.dropped.length} left out because their quote wasn't in the call` : ""}. Check them, then approve.`;
+  });
+  const fitNow = (a, s) => working("Checking how the draft meets what this funder asks…", async () => {
+    const run = await record("fitcheck", { version: "tool", where: `${a.name}: ${s.title}, fit check` }, (log) => C.fitCheck({ section: withCtx(a, asDraft(s)), text: textOf(s), ask, log }));
+    const r = run.result;
+    if (r.type !== "fit") { ui.msg = r.text; return; }
+    s.fit = { at: Date.now(), items: r.items }; saveApp();
+  });
+  function fitPanel(a, s) {
+    const f = s.fit, mark = { yes: ["ok", "Addressed"], partly: ["soft", "Partly"], no: ["bad", "Not addressed"], unverified: ["bad", "Claimed, but its quote isn't in the draft"] };
+    return h("div", {}, h("h3", {}, "Fit check"), h("p", { class: "soft" }, "Claude reads your draft against the section's instructions and the approved funder notes, and changes nothing. One request. Claude's reading, not proof: the quotes are checked, the judgments aren't."),
+      h("div", { class: "row" }, btn(f ? "Check fit again" : "Check fit", () => fitNow(a, s), null, { disabled: !!busy || !sample })),
+      f ? h("div", {}, h("p", { class: "soft" }, `Checked ${when(f.at)}. Edits since then aren't reflected.`), h("ul", { class: "checks" }, f.items.map((x) => h("li", {}, h("strong", { class: mark[x.status][0] }, mark[x.status][1] + ": "), x.asks, x.quote ? h("span", { class: "soft" }, ` (“${x.quote}”)`) : null, x.missing && x.status !== "yes" ? h("span", {}, ". Missing: " + x.missing) : null)))) : null);
   }
   function rulesPanel(a, s) {
     const save = saveApp, conflict = h("div", {});
@@ -322,7 +384,7 @@
     const t = h("textarea", { id: "draft", class: "page draftbox", rows: 9, value: textOf(s), "aria-label": "My draft", placeholder: "Write here, or use a tool to add to this draft.", oninput: () => { const k = C.paragraphs(textOf(s)).length; s.parts = C.editParts(s.parts || [], t.value, "me"); saveApp(); recount(); if (C.paragraphs(t.value).length !== k && (ui.add || !k || !t.value.trim())) draw(); } });
     return [h("div", { class: "row" }, h("h2", { class: "grow", style: "margin:0" }, "My draft"), count), t,
       h("div", { class: "row" }, btn("Suggest changes", () => suggest(a, s), "main", { disabled: !!busy || !sample }), btn("Copy draft", async () => { try { await navigator.clipboard.writeText(textOf(s)); ui.msg = "Copied."; } catch (e) { ui.copyOut = { filename: "draft.txt", data: textOf(s) }; } draw(); }), btn("Download", () => saveFile("draft.txt", textOf(s)))),
-      notesSwitch(a), h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!a.checkIdeas, disabled: !!busy, onchange: (e) => { a.checkIdeas = e.target.checked; put("app-" + a.id, a); draw(); } }), "Also check whether suggestions drop any of my ideas (optional; one more request each time)"), who, h("p", { class: "soft" }, "Suggest changes shows Claude's edits to this draft. Nothing changes until you accept.")];
+      notesSwitch(a), funderSwitch(a), h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!a.checkIdeas, disabled: !!busy, onchange: (e) => { a.checkIdeas = e.target.checked; put("app-" + a.id, a); draw(); } }), "Also check whether suggestions drop any of my ideas (optional; one more request each time)"), who, h("p", { class: "soft" }, "Suggest changes shows Claude's edits to this draft. Nothing changes until you accept.")];
   }
   function checksPanel(a, s) {
     if (!textOf(s).trim()) return null;
@@ -332,6 +394,7 @@
     return h("details", { class: "rules" }, h("summary", {}, h("strong", {}, "Checks and finishing"), bad ? h("span", { class: "bad" }, ` (${bad} to fix)`) : " (code checks are fine)"),
       checkList(cs), h("div", { class: "row" }, btn("Check again", draw, "quiet")), h("p", { class: "soft" }, "Apply checks author–year citations against your Zotero list. It can't check footnotes, so check those yourself."),
       s.claims.length ? h("div", {}, h("h3", {}, "I checked that each main point is still in the draft"), s.claims.map((c) => h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!s.claimsOk[c], onchange: (e) => { s.claimsOk[c] = e.target.checked; saveApp(); } }), c))) : null,
+      fitPanel(a, s),
       h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!s.submit, onchange: (e) => { s.submit = e.target.checked; saveApp(); } }), "I would submit this section."),
       h("div", { class: "row" }, btn("Download change log", () => saveFile("change-log.txt", log()))));
   }
@@ -375,7 +438,7 @@
       h("div", { class: "row" }, btn("Add exactly as written", () => put(false), "main", { disabled: !!busy }), btn("Add, then suggest edits to it", () => put(true), null, { disabled: !!busy || !sample }), btn("Cancel", () => { ui.add = null; draw(); }, "quiet")));
   }
   const place = (a, s, text) => working("Choosing a place…", async () => {
-    const section = asDraft(s), n = C.paragraphs(textOf(s)).length;
+    const section = withCtx(a, asDraft(s)), n = C.paragraphs(textOf(s)).length;
     const run = await record("place", { version: "tool", where: `${a.name}: ${s.title}, place` }, (log) => C.suggestPlace({ section, text, ask, log }));
     const r = run.result;
     if (r.type === "place" && ui.add && C.paragraphs(textOf(s)).length === n) { ui.add.after = r.after; ui.add.reason = r.reason || "no reason given"; ui.msg = ""; } else if (r.type !== "place") ui.msg = r.text; else ui.msg = "Your draft changed, so choose the place again.";
@@ -385,17 +448,17 @@
     ui.reviewMsg = ""; ui.seg = null; ui.edit = null; ui.add = null; ui.msg = ""; put("app-" + a.id, a);
   }
   const fitIt = (a, s, start, end) => working("Added. Now suggesting edits to the new passage only…", async () => {
-    const section = asDraft(s), source = textOf(s);
-    const run = await record("fit", { version: "tool", where: `${a.name}: ${s.title}, new passage` }, (log) => C.fitPassage({ section, start, end, docs: docs(), bib: bib(), ask, log }));
+    const section = withCtx(a, asDraft(s)), source = textOf(s);
+    const run = await record("fit", { version: "tool", where: `${a.name}: ${s.title}, new passage` }, (log) => C.fitPassage({ section, start, end, docs: appDocs(a), bib: bib(), ask, log }));
     const r = run.result;
     if (textOf(s) !== source) ui.msg = "It was added as written. You changed the draft meanwhile, so the suggested edits were set aside.";
     else if (r.type === "draft" && C.changes(r.segs).length) propose(a, s, r, run, "the new passage");
     else ui.msg = r.type === "draft" ? "Added exactly as written. Claude suggested no edits to it." : "It was added as written. " + r.text;
   });
   const suggest = (a, s) => working("Working on suggested changes. Your draft stays as it is…", async () => {
-    const section = asDraft(s), source = textOf(s);
+    const section = withCtx(a, asDraft(s)), source = textOf(s);
     const vn = notesFor(a), ver = vn.length ? "exp2" : "baseline"; // with no notes in use, this is exactly the Baseline
-    const run = await record("assemble", { version: ver, ...(vn.length ? { voiceNotes: vn.length } : {}), where: `${a.name}: ${s.title}${vn.length ? ", with voice notes" : ""}` }, (log) => C.assemble({ section, docs: docs(), bib: bib(), version: ver, ...(vn.length ? { voiceNotes: vn } : {}), ask, log }));
+    const run = await record("assemble", { version: ver, ...(vn.length ? { voiceNotes: vn.length } : {}), where: `${a.name}: ${s.title}${vn.length ? ", with voice notes" : ""}${ctxOf(a).rewrite && C.hasCtx({ ctx: ctxOf(a) }) ? ", with funder notes" : ""}` }, (log) => C.assemble({ section, docs: appDocs(a), bib: bib(), version: ver, ...(vn.length ? { voiceNotes: vn } : {}), ask, log }));
     const r = run.result;
     if (r.type !== "draft") ui.msg = (r.type === "ask" ? "Apply needs your answer: " : "") + r.text;
     else if (textOf(s) !== source) ui.msg = "You changed the draft while Claude was working, so these suggestions were set aside. Press Suggest changes again.";
@@ -427,7 +490,7 @@
     const p = s.proposal, ch = C.changes(p.segs), left = p.decisions.filter((d) => d === null).length, rs = asDraft(s);
     const ref = p.reference || p.source || "", fresh = p.what === "an AI draft" ? [] : C.newSentences(p.text || "", p.source || ""), samples = C.voiceSamples(docs());
     const lostAt = (k) => ((p.ideas && p.ideas.list) || []).filter((x) => x.status !== "kept" && C.ideaChange(p.segs, x.quote) === k).map((x) => (x.status === "missing" ? "May drop an idea: " : "May weaken an idea: ") + x.idea);
-    const risk = ch.map((g, k) => [...C.riskOf(p, k, rs), ...C.extraWarnings(g, ref, samples, fresh), ...lostAt(k)]), n = (f) => p.decisions.filter(f).length;
+    const risk = ch.map((g, k) => [...C.riskOf(p, k, rs), ...C.extraWarnings(g, ref, samples, fresh, funderText(a)), ...lostAt(k)]), n = (f) => p.decisions.filter(f).length;
     const step = (label) => { p.past = [...(p.past || []), { label, d: p.decisions.slice() }].slice(-40); };
     const undo = () => { const x = p.past.pop(); p.decisions = x.d; ui.edit = null; ui.seg = null; ui.reviewMsg = `Undone: ${x.label}.`; saveApp(); draw(); };
     const decide = (v) => { step(`${v === true ? "Accept" : v === false ? "Keep mine" : v === null ? "Undecide" : "Your wording"} (change ${ui.seg + 1})`); ui.reviewMsg = ""; p.decisions[ui.seg] = v; ui.edit = null; if (v !== null) { const next = p.decisions.indexOf(null, ui.seg), any = p.decisions.indexOf(null); ui.seg = next >= 0 ? next : any >= 0 ? any : null; } saveApp(); draw(); };
@@ -500,10 +563,10 @@
       qa.length > 1 ? h("details", {}, h("summary", {}, `Earlier questions (${qa.length - 1})`, (() => { const n = loose.filter((x) => x !== last).length; return n ? h("span", { class: "tag" }, `${n} not in your draft yet`) : null; })()), qa.slice(0, -1).map((x, i) => item(x, i, false)).reverse()) : null];
   }
   const question = (a, s) => working("Reading your materials and thinking of a question…", async () => {
-    const section = asDraft(s);
+    const section = withCtx(a, asDraft(s));
     section.draft = s.askAboutDraft !== false ? textOf(s) : "";
     const wide = a.wideSearch !== false, ver = wide ? "wide" : "baseline"; // 1.10.2: on unless turned off; off is exactly the Baseline
-    const run = await record("question", { version: ver, where: `${a.name}: ${s.title}${wide ? ", wider search" : ""}` }, (log) => C.nextQuestion({ section, docs: docs(), version: ver, ask, log }));
+    const run = await record("question", { version: ver, where: `${a.name}: ${s.title}${wide ? ", wider search" : ""}` }, (log) => C.nextQuestion({ section, docs: appDocs(a), version: ver, ask, log }));
     const r = run.result;
     const found = ((run.events.find((e) => e.step === "search") || {}).data || {}).passages;
     if (r.type === "question") { s.qa.push({ q: r.text, a: "", basis: r.basis, badQuotes: r.badQuotes || [], ...(Array.isArray(found) ? { found: found.length } : {}) }); put("app-" + a.id, a); ui.msg = ""; ui.add = null; } else ui.msg = r.text;
@@ -525,14 +588,14 @@
     return [h("p", { class: "soft" }, "Two optional ways to start a draft for this section from what you've uploaded."), own, ai];
   }
   const pickMine = (a, s) => working("Choosing your own sentences for this section…", async () => {
-    const run = await record("pick", { version: "tool", where: `${a.name}: ${s.title}, my own sentences` }, (log) => C.pickOwnSentences({ section: asDraft(s), draft: textOf(s), docs: docs(), ask, log }));
+    const run = await record("pick", { version: "tool", where: `${a.name}: ${s.title}, my own sentences` }, (log) => C.pickOwnSentences({ section: withCtx(a, asDraft(s)), draft: textOf(s), docs: appDocs(a), ask, log }));
     const r = run.result;
     if (r.type === "pick") { s.pick = { sentences: r.sentences, gaps: r.gaps, words: r.words, overLimit: r.overLimit, at: Date.now() }; ui.add = null; saveApp(); ui.msg = ""; }
     else ui.msg = r.text;
   });
   const aiDraft = (a, s) => working("Writing a first draft from your materials. Your draft stays as it is…", async () => {
     const source = textOf(s);
-    const run = await record("aidraft", { version: "tool", where: `${a.name}: ${s.title}, AI draft` }, (log) => C.writeAiDraft({ section: asDraft(s), draft: source, docs: docs(), bib: bib(), ask, log }));
+    const run = await record("aidraft", { version: "tool", where: `${a.name}: ${s.title}, AI draft` }, (log) => C.writeAiDraft({ section: withCtx(a, asDraft(s)), draft: source, docs: appDocs(a), bib: bib(), ask, log }));
     const r = run.result;
     if (r.type !== "draft") ui.msg = r.text;
     else if (textOf(s) !== source) ui.msg = "You changed the draft while Claude was working, so the AI draft was set aside. Try again.";
@@ -541,7 +604,7 @@
   });
   function hintsTool(a, s) {
     const hits = h("div", {}), q = h("input", { type: "search", "aria-label": "Search my materials", placeholder: "Search my materials", value: ui.hintText || "", oninput: () => (ui.hintText = q.value), onkeydown: (e) => { if (e.key === "Enter") find(); } });
-    const find = () => { ui.hintShown = true; const r = C.search(docs(), q.value, 6); hits.replaceChildren(...(r.length ? r.map((p) => h("div", { class: "note" }, h("p", {}, "“" + p.text + "”"), h("p", { class: "soft" }, [p.name, p.date].filter(Boolean).join(", ")))) : [h("p", { class: "soft" }, "No matches.")])); };
+    const find = () => { ui.hintShown = true; const r = C.search(appDocs(a), q.value, 6); hits.replaceChildren(...(r.length ? r.map((p) => h("div", { class: "note" }, h("p", {}, "“" + p.text + "”"), h("p", { class: "soft" }, [p.name, p.date].filter(Boolean).join(", ")))) : [h("p", { class: "soft" }, "No matches.")])); };
     if (ui.hintShown && q.value) find();
     return [h("p", { class: "soft" }, "Searches your materials by keyword, with no AI. Use it to find your own sentences to reuse."), h("div", { class: "row" }, h("div", { class: "grow" }, q), btn("Search", find, "main")), hits];
   }
@@ -578,8 +641,8 @@
       (s.oldTemplates || []).length ? h("details", {}, h("summary", {}, "Earlier templates and answers"), s.oldTemplates.map((o, i) => h("div", {}, h("p", { class: "soft" }, when(o.at)), h("pre", {}, C.sourceText(C.sourceParts({ mode: "madlibs", template: o.template }))), btn("Bring back", () => { const cur = s.template; s.oldTemplates.splice(i, 1); if (cur.length) s.oldTemplates.unshift({ at: Date.now(), template: cur }); s.template = o.template; saveApp(); draw(); })))) : null);
   }
   const makeTemplate = (a, s) => working("Making a template from the sources you ticked…", async () => {
-    const section = copy(s), previous = (s.newTemplate ? s.newTemplate.sentences : (s.template || []).map((t) => t.text));
-    const run = await record("template", { version: "baseline", where: `${a.name}: ${s.title}` }, (log) => C.generateTemplate({ section, docs: docs(), from: section.from, previous, ask, log }));
+    const section = withCtx(a, copy(s)), previous = (s.newTemplate ? s.newTemplate.sentences : (s.template || []).map((t) => t.text));
+    const run = await record("template", { version: "baseline", where: `${a.name}: ${s.title}` }, (log) => C.generateTemplate({ section, docs: appDocs(a), from: section.from, previous, ask, log }));
     const r = run.result;
     if (r.type === "template") { s.newTemplate = r; put("app-" + a.id, a); ui.msg = ""; } else ui.msg = r.text;
   });
@@ -610,7 +673,7 @@
       map.dropped.length ? h("details", {}, h("summary", {}, `Left out by Apply's checks (${map.dropped.length})`), map.dropped.map((x) => h("p", { class: "soft" }, x))) : null];
   }
   const compare = (a, s) => working("Comparing your old text with the new instructions…", async () => {
-    const section = copy(s), every = docs(), from = section.adapt.from, instructions = s.instructions;
+    const section = withCtx(a, copy(s)), every = docs(), from = section.adapt.from, instructions = s.instructions;
     const run = await record("adapt", { version: "adapt", where: `${a.name}: ${s.title}, adapt` }, (log) => C.compareOld({ section, appName: a.name, old: every.filter((d) => from.includes(d.id)), others: every.filter((d) => !from.includes(d.id)), ask, log }));
     const r = run.result;
     if (r.type === "map") { put("map-" + s.id, { k: "map", at: Date.now(), instructions, needs: r.needs, problems: r.problems, passages: r.passages, dropped: r.dropped }); ui.msg = ""; } else ui.msg = r.text;
@@ -661,6 +724,11 @@
   const notesFor = (a) => (a.useNotes ? myNotes().approved : []);
   const saveNotes = (n) => put("notes", n);
   const tidyNote = (x) => x.replace(/\s+/g, " ").trim();
+  function funderSwitch(a) { // 1.11: the same setting as in About this application, shown where it matters
+    const c = ctxOf(a);
+    if (!C.hasCtx({ ctx: c })) return null;
+    return h("label", { class: "check" }, h("input", { type: "checkbox", checked: c.rewrite, disabled: !!busy, onchange: (e) => { a.ctx.rewrite = e.target.checked; put("app-" + a.id, a); draw(); } }), c.rewrite ? "Suggested changes use the funder notes and my angle (turn off here or in About this application)" : "Also use the funder notes and my angle for suggested changes (off by default)");
+  }
   function notesSwitch(a) {
     const n = myNotes().approved.length;
     if (!n) return h("p", { class: "soft" }, "Voice notes: none approved. You can add them in My materials (optional).");
@@ -895,6 +963,7 @@
     ["1.10.4", "Experiment 1 described exactly: edits are asked, not forced, to be small. Screens only."],
     ["1.10.5", "Experiments 2 and 3 described exactly: what was added to the prompt or search, and what nothing checks. Screens only."],
     ["1.10.6", "A fifth review warning: a change that adds wording from my AI phrase list (fixed Nov 30) that my text doesn't have. Added after testing; not tested in an experiment."],
+    ["1.11", "About this application: kind of award, funder notes from the call (with checked quotes, approved by me), my angle, materials per application, and a fit check. Rewriting uses the notes only if turned on. Beyond the class; not tested in an experiment."],
   ];
   const TERMS = [
     ["Official set", "The first finished set of runs for a version. It is the one that counts; later sets are extra and never replace it."],
